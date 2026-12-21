@@ -11,6 +11,12 @@
     ".": {
       "types": "./vite.d.ts",
       "import": "./vite.js"
+    },
+    "./fetch": {
+      "types": "./fetch.d.ts"
+    },
+    "./axios": {
+      "types": "./axios.d.ts"
     }
   },
   "scripts": {
@@ -18,7 +24,7 @@
     "format:check": "prettier --check .",
     "lint": "eslint . --max-warnings=0",
     "lint:fix": "eslint . --fix --max-warnings=0",
-    "check": "npm run format:check && npm run lint",
+    "check": "npm run format:check && npm run lint && npm run typecheck",
     "test": "node --test test/*.test.js",
     "build": "node node_modules/vite/bin/vite.js build example",
     "preview": "node node_modules/vite/bin/vite.js preview example",
@@ -41,7 +47,9 @@
     "demo:baseline": "npm run baseline --prefix react-example",
     "release:patch": "node tools/deploy.js patch",
     "release:minor": "node tools/deploy.js minor",
-    "release:major": "node tools/deploy.js major"
+    "release:major": "node tools/deploy.js major",
+    "typecheck": "tsc --noEmit",
+    "docs:build": "node tools/docs/build.js"
   },
   "devDependencies": {
     "@eslint/css": "2.0.1",
@@ -50,11 +58,20 @@
     "@eslint/markdown": "9.1.0",
     "@html-eslint/eslint-plugin": "0.70.0",
     "@html-eslint/parser": "0.70.0",
+    "@tanstack/react-query": "5.90.12",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "axios": "1.18.1",
     "eslint": "10.17.0",
     "eslint-plugin-yml": "3.10.1",
     "globals": "17.15.0",
+    "highlight.js": "11.13.0",
+    "marked": "18.4.2",
     "playwright": "1.66.0",
     "prettier": "3.10.3",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
     "typescript": "6.0.3",
     "typescript-eslint": "8.76.0",
     "vite": "8.4.0"
@@ -81,7 +98,9 @@
     "react-example/users.js",
     "react-example/public/api/users.json",
     "react-example/README.md",
-    "react-example/package.json"
+    "react-example/package.json",
+    "fetch.d.ts",
+    "axios.d.ts"
   ],
   "publishConfig": {
     "access": "public",
@@ -107,5 +126,6 @@
     "fetch",
     "performance",
     "preload"
-  ]
+  ],
+  "types": "./vite.d.ts"
 }

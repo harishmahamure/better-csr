@@ -4,6 +4,8 @@
 browser parses HTML. Your app receives the same promise when it calls
 `fetch`. You still own response parsing, rendering and error handling.
 
+[Documentation and benchmark video](https://harishmahamure.github.io/better-csr/)
+
 ## Quick start with React
 
 ### 1. Install in your Vite app
@@ -14,7 +16,7 @@ npm install -D @harishmahamure/better-csr
 
 Use an ESM Vite client build served from `/`. The effect adapter requires
 React and React DOM **19.3.0**. This example uses Vite 8.4.0 and JavaScript.
-Only the root `main.js` entry is supported. JSX and TSX entries are unsupported.
+For TypeScript, see the Fetch, Axios and React Query examples below.
 
 ### 2. Configure vite.config.js
 
@@ -135,7 +137,7 @@ HTML parsing. In the example above, these fields identify the request.
 
 | Option       | What to enter                                                                        |
 | ------------ | ------------------------------------------------------------------------------------ |
-| `entry`      | `main.js`, the supported entry file                                                  |
+| `entry`      | `main.js`, `main.ts` or `main.tsx` at the project root                               |
 | `route`      | The page that needs the data, here `/`. A query string or hash skips early fetching. |
 | `publicRead` | Set to `true` only if anonymous visitors can safely request this data.               |
 
@@ -168,54 +170,224 @@ can catch a typo or unsupported effect before shipping.
 To inspect requests first, try `mode: 'analyze'` (the default). It reports
 candidates without starting requests early. Use `mode: 'off'` to disable the plugin.
 
-## Request formats
+## TypeScript examples
 
-Use a literal same-origin path matching `/api/<name>.json`. Names can contain
-letters, digits, underscores and hyphens. Keep options inline. Extra headers,
-signals, dynamic URLs and spread options prevent a match.
+Choose **one** entry below. Each example uses the same `/api/products.json`
+array from the quick start. Set the module script in `index.html` to match
+the entry, for example `<script type="module" src="/main.tsx"></script>`.
+Keep a single empty `<main></main>` for the result.
 
-### Vanilla Fetch
+Use TypeScript with `"strict": true`, `"module": "ESNext"` and
+`"moduleResolution": "Bundler"`. For TSX, add `"jsx": "react-jsx"` and
+install `@types/react` and `@types/react-dom`. Include the type-only import
+shown in each example in your entry or a shared `env.d.ts`. It adds
+`critical?: boolean` to the client options without importing Vite in the browser.
 
-Omit `adapters` and put the request first in `main.js`, before any other statement.
-Use the same plugin approval as the React example.
+| Client                   | Entry      | `adapters`                     | Put `critical: true` on           |
+| ------------------------ | ---------- | ------------------------------ | --------------------------------- |
+| React Query `useQuery`   | `main.tsx` | `{ react: true, query: true }` | The fetch inside `queryFn`        |
+| React `useEffect`        | `main.tsx` | `{ react: true }`              | The first fetch inside the effect |
+| Fetch                    | `main.ts`  | `{}`                           | The first fetch                   |
+| QueryClient `fetchQuery` | `main.ts`  | `{ query: true }`              | The fetch inside `queryFn`        |
+| Axios                    | `main.ts`  | `{ axios: true }`              | The GET options                   |
+| Local service            | `main.ts`  | `{}`                           | The fetch in the service          |
 
-```js
-const catalog = fetch('/api/catalog.json', {
+### Typed vite.config.ts
+
+This configuration is for React Query. Change `entry` and `adapters`
+together using the table. For Axios also set `moduleBudget: 32768` to
+allow the larger client bundle.
+
+```ts
+import { defineConfig } from 'vite'
+import betterCSR, { type BetterCSROptions } from '@harishmahamure/better-csr/vite'
+
+const options = {
+  mode: 'explicit',
+  strict: true,
+  approve: { entry: 'main.tsx', route: '/', publicRead: true },
+  adapters: { react: true, query: true },
+  onReport(row) {
+    if (row.startupCandidate) console.log(row.entry, row.endpoint, row.decision)
+  },
+} satisfies BetterCSROptions
+
+export default defineConfig({ plugins: [betterCSR(options)] })
+```
+
+### React Query with useQuery
+
+Install `@tanstack/react-query@5.90.12` and use React and React DOM
+19.3.0. Better CSR supplies the early response to `queryFn`. React Query
+still manages the cache, retries and later refetches. Use a single literal
+query key and the inline decoder shown below.
+
+```tsx
+// react-query/main.tsx
+import type {} from '@harishmahamure/better-csr/fetch'
+import { createRoot } from 'react-dom/client'
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
+
+type Product = { name: string }
+const client = new QueryClient()
+
+function Catalog() {
+  const products = useQuery<Product[]>({
+    queryKey: ['products'],
+    queryFn: () =>
+      fetch('/api/products.json', { critical: true, credentials: 'omit', redirect: 'error' }).then(
+        (response) => response.json(),
+      ),
+  })
+  return (
+    <p>
+      {products.isError
+        ? 'Request failed'
+        : (products.data?.map((p) => p.name).join(', ') ?? 'Loading…')}
+    </p>
+  )
+}
+
+createRoot(document.querySelector('main')!).render(
+  <QueryClientProvider client={client}>
+    <Catalog />
+  </QueryClientProvider>,
+)
+```
+
+The supported Query decoder calls `response.json()` directly. Fetch resolves
+on HTTP errors, so a 4xx response containing JSON can still reach the cache.
+If you need a custom status check or schema parser, keep that query on
+its normal schedule or use the effect example below. A generic type
+describes the expected data without validating the response at runtime.
+
+### React with useEffect
+
+```tsx
+// effect/main.tsx
+import type {} from '@harishmahamure/better-csr/fetch'
+import { useEffect, useState } from 'react'
+import { createRoot } from 'react-dom/client'
+
+type Product = { name: string }
+
+function Catalog() {
+  const [message, setMessage] = useState<string>('Loading…')
+  useEffect(() => {
+    const products = fetch('/api/products.json', {
+      critical: true,
+      credentials: 'omit',
+      redirect: 'error',
+    })
+    products
+      .then(async (response) => {
+        if (!response.ok) throw new Error('Request failed')
+        const rows: Product[] = await response.json()
+        setMessage(rows.map((row) => row.name).join(', ') || 'No products')
+      })
+      .catch(() => setMessage('Request failed'))
+  }, [])
+  return <p>{message}</p>
+}
+
+createRoot(document.querySelector('main')!).render(<Catalog />)
+```
+
+See the [complete typed directory](react-example/typescript/) for runtime
+validation of a users response.
+
+### Native Fetch
+
+```ts
+// fetch/main.ts
+import type { CriticalRequestInit } from '@harishmahamure/better-csr/fetch'
+
+type Product = { name: string }
+const products = fetch('/api/products.json', {
   critical: true,
   credentials: 'omit',
   redirect: 'error',
+} satisfies CriticalRequestInit)
+
+const main = document.querySelector('main')!
+products
+  .then(async (response) => {
+    if (!response.ok) throw new Error('Request failed')
+    const rows: Product[] = await response.json()
+    main.textContent = rows.map((p) => p.name).join(', ')
+  })
+  .catch(() => {
+    main.textContent = 'Request failed'
+  })
+```
+
+### TanStack Query with fetchQuery
+
+```ts
+// query/main.ts
+import type {} from '@harishmahamure/better-csr/fetch'
+import { QueryClient } from '@tanstack/react-query'
+
+type Product = { name: string }
+const client = new QueryClient()
+const products = client.fetchQuery<Product[]>({
+  queryKey: ['products'],
+  queryFn: () =>
+    fetch('/api/products.json', { critical: true, credentials: 'omit', redirect: 'error' }).then(
+      (response) => response.json(),
+    ),
 })
+const main = document.querySelector('main')!
+products
+  .then((rows) => {
+    main.textContent = rows.map((p) => p.name).join(', ')
+  })
+  .catch(() => {
+    main.textContent = 'Request failed'
+  })
 ```
 
-### Local service
+### Axios GET
 
-In `main.js`, import one named function from a sibling file and call it immediately.
+Install `axios@1.18.1`. Keep the anonymous Fetch adapter settings exactly
+as shown. The Axios type import is separate so Fetch users need no Axios dependency.
 
-```js
-import { getCatalog as read } from './catalog.js'
-const catalog = read()
-```
-
-Put the marker on the fetch inside `catalog.js`.
-
-```js
-export function getCatalog() {
-  return fetch('/api/catalog.json', {
-    critical: true,
-    credentials: 'omit',
-    redirect: 'error',
-  }).then((r) => r.json())
-}
-```
-
-### Axios
-
-Enable `adapters: { axios: true }` with Axios 1.18.1. Keep these options on the direct GET.
-
-```js
+```ts
+// axios/main.ts
+import type {} from '@harishmahamure/better-csr/axios'
 import axios from 'axios'
-const catalog = axios.get('/api/catalog.json', {
+
+type Product = { name: string }
+const products = axios.get<Product[]>('/api/products.json', {
   critical: true,
+  adapter: 'fetch',
+  withCredentials: false,
+  withXSRFToken: false,
+  fetchOptions: { redirect: 'error' },
+})
+const main = document.querySelector('main')!
+products
+  .then(({ data }) => {
+    main.textContent = data.map((p) => p.name).join(', ')
+  })
+  .catch(() => {
+    main.textContent = 'Request failed'
+  })
+```
+
+Axios loads a small client module before it can issue the early GET.
+If your application reaches the call first, the original Axios request runs once.
+
+### Shared Axios client
+
+Use the same Axios adapter and budget as above. Enable
+`allowImportingTsExtensions` and `noEmit` for the explicit `.ts` import.
+Keep the shared client free of interceptors, credentials and user-specific defaults.
+
+```ts
+// configured/client.ts
+import axios from 'axios'
+export default axios.create({
   adapter: 'fetch',
   withCredentials: false,
   withXSRFToken: false,
@@ -223,25 +395,64 @@ const catalog = axios.get('/api/catalog.json', {
 })
 ```
 
-### TanStack Query
-
-Enable `adapters: { query: true }` with `@tanstack/react-query` 5.90.12.
-Mark the fetch inside `queryFn`. Query keeps control of caching.
-
-```js
-import { QueryClient } from '@tanstack/react-query'
-const client = new QueryClient()
-const catalog = client.fetchQuery({
-  queryKey: ['catalog'],
-  queryFn: () =>
-    fetch('/api/catalog.json', { critical: true, credentials: 'omit', redirect: 'error' }).then(
-      (r) => r.json(),
-    ),
-})
+```ts
+// configured/main.ts
+import type {} from '@harishmahamure/better-csr/axios'
+import client from './client.ts'
+type Product = { name: string }
+const products = client.get<Product[]>('/api/products.json', { critical: true })
+const main = document.querySelector('main')!
+products
+  .then(({ data }) => {
+    main.textContent = data.map((p) => p.name).join(', ')
+  })
+  .catch(() => {
+    main.textContent = 'Request failed'
+  })
 ```
 
-For the supported React `useQuery` pattern, enable both
-`adapters: { react: true, query: true }`. See the [hook example](clients/hook/main.js).
+### Local service
+
+Keep these two files together. Enable `allowImportingTsExtensions` with
+`noEmit` in your TypeScript configuration.
+
+```ts
+// service/products.ts
+import type {} from '@harishmahamure/better-csr/fetch'
+
+export function loadProducts(): Promise<Response> {
+  return fetch('/api/products.json', { critical: true, credentials: 'omit', redirect: 'error' })
+}
+```
+
+```ts
+// service/main.ts
+import { loadProducts } from './products.ts'
+
+type Product = { name: string }
+const products = loadProducts()
+const main = document.querySelector('main')!
+products
+  .then(async (response) => {
+    if (!response.ok) throw new Error('Request failed')
+    const rows: Product[] = await response.json()
+    main.textContent = rows.map((p) => p.name).join(', ')
+  })
+  .catch(() => {
+    main.textContent = 'Request failed'
+  })
+```
+
+### Verify your TypeScript build
+
+Run `npx tsc --noEmit`, then `npx vite build` and `npx vite preview`.
+Look for `selected` in the build log and one initial GET in the Network
+panel. Vite removes type annotations before analysis. Each request still
+has to match a supported runtime pattern.
+
+The package exports `BetterCSROptions`, `BetterCSRApproval`, `BetterCSREntry`,
+`BetterCSRAdapters`, `BetterCSRMode`, `BetterCSRRendering`, `BetterCSRReport`
+and `BetterCSRDecision` from the package root and the `/vite` entry.
 
 ## rendering options
 
@@ -297,11 +508,17 @@ ref: (node) => {
 ```
 
 The event removes the loader, including on empty results and errors.
-See the [React example](react-example/main.js) for the ref in context.
+See the React quick start above for the ref in context.
 
 ### Use your own text and HTML
 
-For a branded message, omit the `rendering` option and keep `mode: 'explicit'`.
+The [React directory](react-example/main.js) uses a custom People welcome
+screen with three animated initials. It respects reduced motion preferences.
+Its HTML lives outside the React mount point. Set
+`rendering: { mode: 'native', inlineStyles: true }` to deliver the eligible
+welcome styles in HTML, or leave rendering unset for an external stylesheet.
+
+For a branded message, keep `mode: 'explicit'`.
 Add your own element in `index.html` outside React's mount point.
 
 ```html
@@ -398,7 +615,7 @@ eligibility. Only `decision: 'selected'` means the build chose the request.
 | `not-first-demand`                               | A later or event-driven fetch stays in the application.                                                                                                                             |
 | `unknown-binding-or-import` or `unknown-service` | The plugin could not verify the imports, fetch binding or service implementation.                                                                                                   |
 | `missing-integration`                            | Check the client adapter, package version and call pattern.                                                                                                                         |
-| `unsupported-document`                           | Use a root-hosted client build and a single exact `<script type="module" src="/main.js"></script>` in `index.html`, without comments or a base tag.                                 |
+| `unsupported-document`                           | Use a root-hosted client build and a single module tag matching the approved entry exactly in `index.html`, without comments or a base tag.                                         |
 | `budget`                                         | The generated launcher exceeded its size limit.                                                                                                                                     |
 
 The React effect adapter expects the two imports shown in the working

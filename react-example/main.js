@@ -22,16 +22,22 @@ function Directory() {
     'div',
     {
       ref: (node) => {
-        if (node && users !== null) window.dispatchEvent(new Event('aq:commit'))
+        if (node && users !== null) document.getElementById('directory-intro')?.remove()
       },
     },
     users === null
-      ? document.getElementById('aq-loader')
+      ? document.getElementById('directory-intro')
         ? null
         : createElement(
             'aside',
-            { className: 'loading-screen' },
-            createElement('span', { role: 'status' }, 'Getting your app ready…'),
+            { className: 'welcome', role: 'status' },
+            createElement(
+              'div',
+              { 'aria-hidden': true },
+              ...['AJ', 'MK', 'SL'].map((label) => createElement('i', null, label)),
+            ),
+            createElement('span', null, 'People'),
+            createElement('small', null, 'Opening your team directory…'),
           )
       : users === 'error'
         ? createElement('p', { role: 'alert' }, 'Unable to load users. Please reload the page.')

@@ -122,8 +122,76 @@ try {
     })
     const html = assets.find((asset) => asset.fileName === 'index.html').source
     assert.equal(html.includes('__better_csr_'), mode === 'production')
-    assert.equal(html.includes('id="aq-loader"'), mode === 'production')
+    assert.equal(html.includes('id="directory-intro"'), mode === 'production')
   }
+  // Resolve the published types in an isolated consumer, without workspace aliases.
+  for (const name of ['vite', 'axios', '@types', '@tanstack']) {
+    symlinkSync(resolve('node_modules', name), join(app, 'node_modules', name), 'junction')
+  }
+  cpSync('react-example/critical.css', join(app, 'critical.css'))
+  cpSync('test/types.ts', join(app, 'types.ts'))
+  cpSync('react-example/typescript', join(app, 'typed'), {
+    recursive: true,
+    filter: (file) => !file.endsWith('/dist'),
+  })
+  const examples = {
+    'react-query': { react: true, query: true },
+    effect: { react: true },
+    fetch: {},
+    query: { query: true },
+    axios: { axios: true },
+    configured: { axios: true },
+    service: {},
+  }
+  // Exercise the exact TypeScript snippets readers copy from the README.
+  const snippets = readFileSync('README.md', 'utf8')
+    .split('```')
+    .filter((block) => /^tsx?\n/.test(block))
+  const config = snippets.find((block) => block.includes('export default defineConfig')).slice(3)
+  for (const [name, adapters] of Object.entries(examples)) {
+    const folder = join(app, 'examples', name)
+    mkdirSync(folder, { recursive: true })
+    const entry = adapters.react ? 'main.tsx' : 'main.ts'
+    for (const block of snippets) {
+      const [, file] = block.match(/^tsx?\n\/\/ ([\w/-]+\.tsx?)\n/) ?? []
+      if (file?.startsWith(name + '/'))
+        writeFileSync(join(app, 'examples', file), block.slice(block.indexOf('\n') + 1))
+    }
+    writeFileSync(
+      join(folder, 'index.html'),
+      `<main></main><script type="module" src="/${entry}"></script>`,
+    )
+    writeFileSync(
+      join(folder, 'vite.config.ts'),
+      config
+        .replace("'main.tsx'", JSON.stringify(entry))
+        .replace('{ react: true, query: true }', JSON.stringify(adapters))
+        .replace('strict: true,', 'strict: true, moduleBudget: 32768,'),
+    )
+    const { output } = await build({ root: folder, logLevel: 'silent', build: { write: false } })
+    assert.ok(
+      output.find((item) => item.fileName === 'index.html').source.includes('__better_csr_'),
+      name,
+    )
+  }
+  const { compilerOptions } = JSON.parse(readFileSync('tsconfig.json', 'utf8'))
+  delete compilerOptions.paths
+  writeFileSync(
+    join(app, 'tsconfig.json'),
+    JSON.stringify({ compilerOptions, include: ['types.ts', 'typed', 'examples'] }),
+  )
+  execFileSync(process.execPath, [resolve('node_modules/typescript/bin/tsc'), '--noEmit'], {
+    cwd: app,
+    stdio: 'inherit',
+  })
+  const typed = await build({
+    root: join(app, 'typed'),
+    logLevel: 'silent',
+    build: { write: false },
+  })
+  assert.ok(
+    typed.output.find((item) => item.fileName === 'index.html').source.includes('__better_csr_'),
+  )
   cpSync(tarball, join(output, packed.filename))
   writeFileSync(
     join(output, 'package-report.json'),

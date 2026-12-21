@@ -35,7 +35,7 @@ for (const mode of ['baseline', 'production']) {
         await page.goto(server.resolvedUrls.local[0], { waitUntil: 'domcontentloaded' })
         try {
           await expect(page.getByRole('status')).toBeVisible()
-          await expect(page.locator('#aq-loader')).toHaveCount(mode === 'production' ? 1 : 0)
+          await expect(page.locator('#directory-intro')).toHaveCount(mode === 'production' ? 1 : 0)
         } finally {
           api.resolve()
         }

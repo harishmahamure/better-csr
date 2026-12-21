@@ -40,7 +40,7 @@ try {
     const html = output
       .find((o) => o.fileName === 'index.html')
       .source.replace('</aside>', '</aside><script>performance.mark("html-loader")</script>')
-    assert.equal(html.includes('id="aq-loader"'), enabled)
+    assert.equal(html.includes('id="directory-intro"'), enabled)
     assert.equal(html.includes('data-aq-critical'), enabled)
     // Compress once so serving one bundle cannot block the other frame's API.
     const scripts = new Map(
@@ -84,7 +84,7 @@ try {
     const observer = new MutationObserver(() => {
       for (const [name, selector] of Object.entries({
         commit: 'main > div',
-        'react-loader': '.loading-screen',
+        'react-loader': 'main .welcome',
         ready: 'main section a',
       })) {
         if (document.querySelector(selector) && !performance.getEntriesByName(name).length)
@@ -125,7 +125,7 @@ try {
       { origins, n },
     )
     const frames = await Promise.all(arrivals)
-    await frames[1].locator('#aq-loader').waitFor({ state: 'visible' })
+    await frames[1].locator('#directory-intro').waitFor({ state: 'visible' })
     if (n === 1 && apiDelay) await page.waitForTimeout(120)
     if (n === 1) await page.screenshot({ path: outputBase + '-loading.png' })
     const rows = await Promise.all(
@@ -264,7 +264,7 @@ try {
   const request = probe.waitForRequest('**/api/users.json')
   await probe.goto(origins[1])
   await request
-  assert.ok(await probe.locator('#aq-loader span').isVisible())
+  assert.ok(await probe.locator('#directory-intro span').isVisible())
   assert.equal(await probe.locator('main h1').count(), 0)
   await probe.close()
   execFileSync('ffmpeg', [

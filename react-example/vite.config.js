@@ -14,6 +14,12 @@ const liveDirectory = {
 export default ({ mode }) => ({
   plugins: [
     mode === 'live' && liveDirectory,
+    mode === 'baseline' && {
+      name: 'react-only-screen',
+      transformIndexHtml(html) {
+        return html.replace(/<aside id="directory-intro"[\s\S]*?<\/aside>/, '')
+      },
+    },
     mode !== 'baseline' &&
       betterCSR({
         mode: 'explicit',
@@ -24,7 +30,7 @@ export default ({ mode }) => ({
           route: '/',
           publicRead: true,
         },
-        rendering: { mode: 'loader', inlineStyles: true },
+        rendering: { mode: 'native', inlineStyles: true },
       }),
   ],
 })

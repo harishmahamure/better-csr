@@ -1,0 +1,17 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "noEmit": true,
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "target": "ES2023",
+    "jsx": "react-jsx",
+    "types": ["node"],
+    "verbatimModuleSyntax": true,
+    "paths": {
+      "vite": ["./node_modules/vite/dist/node/index.d.ts"]
+    },
+    "allowImportingTsExtensions": true
+  },
+  "include": ["test/types.ts", "react-example/typescript"]
+}

@@ -1,6 +1,6 @@
 import { dirname, resolve } from 'node:path'
 import { readFileSync } from 'node:fs'
-import { criticalFlag, validFetch } from './compiler.js'
+import { criticalFlag, parseSibling, validFetch } from './compiler.js'
 
 function fields(node, keys) {
   if (node?.type !== 'ObjectExpression' || node.properties.length !== keys.length) return
@@ -137,7 +137,10 @@ async function pinned(ctx, source, importer, version) {
 
 export async function adapterDemand(ctx, ast, id, enabled) {
   const [imp, first] = ast.body
-  if (enabled.react === true && imp?.source?.value === 'react') {
+  if (
+    enabled.react === true &&
+    ['react', 'react-dom/client', 'react/jsx-runtime'].includes(imp?.source?.value)
+  ) {
     return reactDemand(ctx, ast, id, enabled.query === true)
   }
   if (
@@ -150,7 +153,7 @@ export async function adapterDemand(ctx, ast, id, enabled) {
     const query = queryDemand(ast)
     if (query && (await pinned(ctx, source, id, '5.90.12'))) return query
   }
-  if (enabled.axios !== true || !['axios', './client.js'].includes(source)) return
+  if (enabled.axios !== true || !['axios', './client.js', './client.ts'].includes(source)) return
   const local = defaultImport(imp, source)
   const result = declaration(first)
   const call = result?.init
@@ -180,7 +183,7 @@ export async function adapterDemand(ctx, ast, id, enabled) {
     target = (await ctx.resolve(source, id))?.id
     if (
       target !== resolve(dirname(id), source) ||
-      !configured(ctx.parse(readFileSync(target, 'utf8'))) ||
+      !configured(await parseSibling(ctx, readFileSync(target, 'utf8'), target)) ||
       !configured(ctx.parse((await ctx.load({ id: target })).code)) ||
       !(await pinned(ctx, 'axios', target, '1.18.1'))
     )
@@ -230,15 +233,30 @@ function invokes(call, name, length) {
 
 // Only a single unconditional root with no surrounding guards or sibling owners.
 async function reactDemand(ctx, ast, id, allowQuery) {
-  const [react, dom, query] = ast.body
+  // Vite strips types and adds the automatic JSX runtime before this post-transform.
+  const runtime = ast.body.find((node) => node.source?.value === 'react/jsx-runtime')
+  const jsx = runtime?.specifiers?.find((s) => s.imported?.name === 'jsx')?.local.name
+  if (
+    runtime &&
+    (!jsx ||
+      runtime.type !== 'ImportDeclaration' ||
+      runtime.specifiers.some((s) => !['jsx', 'jsxs', 'Fragment'].includes(s.imported?.name)))
+  )
+    return
+  const statements = ast.body.filter((node) => node !== runtime)
+  const imports = jsx ? [] : ['createElement']
+  if (jsx && statements[0]?.source?.value === 'react-dom/client') statements.unshift(undefined)
+  const [react, dom, query] = statements
   const hook = query?.source?.value === '@tanstack/react-query'
   if (
-    ast.body.length !== (hook ? 6 : 4) ||
-    !named(react, 'react', hook ? ['createElement'] : ['createElement', 'useEffect', 'useState']) ||
+    statements.length !== (hook ? 6 : 4) ||
+    (jsx && hook
+      ? react !== undefined
+      : !named(react, 'react', hook ? imports : [...imports, 'useEffect', 'useState'])) ||
     !named(dom, 'react-dom/client', ['createRoot'])
   )
     return
-  const [app, mount] = ast.body.slice(-2)
+  const [app, mount] = statements.slice(-2)
   if (app.type !== 'FunctionDeclaration' || app.async || app.generator || app.params.length) return
   const render = mount.expression
   const root = render?.callee?.object
@@ -257,7 +275,10 @@ async function reactDemand(ctx, ast, id, allowQuery) {
   let demand
   if (body.length !== (hook ? 2 : 3) || body.at(-1).type !== 'ReturnStatement') return
   if (hook) {
-    const client = declaration(ast.body[3])
+    const client = declaration(statements[3])
+    const props = jsx
+      ? fields(tree?.arguments?.[1], ['client', 'children'])
+      : fields(tree?.arguments?.[1], ['client'])
     if (
       !allowQuery ||
       mentions(app, client?.id.name) ||
@@ -265,13 +286,13 @@ async function reactDemand(ctx, ast, id, allowQuery) {
       client?.init?.type !== 'NewExpression' ||
       client.init.callee.name !== 'QueryClient' ||
       client.init.arguments.length ||
-      !invokes(tree, 'createElement', 3) ||
+      !invokes(tree, jsx ?? 'createElement', jsx ? 2 : 3) ||
       tree.arguments[0].name !== 'QueryClientProvider' ||
-      fields(tree.arguments[1], ['client'])?.client.name !== client.id.name ||
+      props?.client?.name !== client.id.name ||
       !(await pinned(ctx, '@tanstack/react-query', id, '5.90.12'))
     )
       return
-    tree = tree.arguments[2]
+    tree = jsx ? props.children : tree.arguments[2]
     const result = declaration(body[0])
     if (!invokes(result?.init, 'useQuery', 1)) return
     demand = queryOptions(result.init, result)
@@ -307,7 +328,8 @@ async function reactDemand(ctx, ast, id, allowQuery) {
     }
   }
   if (
-    !invokes(tree, 'createElement', 1) ||
+    !invokes(tree, jsx ?? 'createElement', jsx ? 2 : 1) ||
+    (jsx && !fields(tree.arguments[1], [])) ||
     tree.arguments[0].name !== app.id.name ||
     !(await pinned(ctx, 'react', id, '19.3.0'))
   )

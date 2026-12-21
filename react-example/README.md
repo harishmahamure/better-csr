@@ -1,7 +1,7 @@
 # React user directory
 
 This example loads ten public profiles and displays their names, cities and
-email links. A Vite production build adds the Better CSR loading screen and
+email links. The custom People screen in `index.html` appears while Better CSR
 starts the request before React mounts. The same component runs in both builds.
 
 The `critical: true` flag in `main.js` selects the public users request. The Vite config approves the page and enables strict checks. To compare against ordinary React loading, use `npm run baseline`.
@@ -19,7 +19,7 @@ Use Node 26. In this directory, install dependencies with `npm install`.
 Open the URL printed by Vite. Stop one preview before starting the next.
 In DevTools, disable the cache, reload and filter Network by `users.json`.
 Both versions request it once. The enabled version starts it during HTML
-parsing. The baseline starts it in the React effect. The loading screen
+parsing. The baseline starts it in the React effect. The welcome screen
 disappears once the user list or an error has reached the DOM.
 
 ## Serving the example

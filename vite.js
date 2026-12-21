@@ -5,7 +5,7 @@ import { gzipSync } from 'node:zlib'
 import { renderDocument, criticalSheet } from './document.js'
 import { adapterDemand } from './adapters.js'
 import { launch } from './runtime.js'
-import { criticalFlag, serviceDemand, verifyService, validFetch } from './compiler.js'
+import { criticalFlag, parseSibling, serviceDemand, verifyService, validFetch } from './compiler.js'
 
 const digest = (value) => createHash('sha256').update(value).digest('hex')
 const decoder = 'export default response => response.json()'
@@ -74,7 +74,8 @@ export default function betterCSR({
       if (id === '\0better-csr-client') return plan?.module
     },
     async transform(code, id) {
-      if (id !== resolve(root, 'main.js') || mode === 'off') return
+      const entry = ['main.js', 'main.ts', 'main.tsx'].find((name) => id === resolve(root, name))
+      if (!entry || mode === 'off' || (approve && entry !== approve.entry)) return
       let candidates,
         html,
         serviceCode = ''
@@ -88,7 +89,7 @@ export default function betterCSR({
             if (client !== 'axios' && client !== '@tanstack/react-query') continue
             const line = code.slice(0, statement.start).split('\n').length
             onReport?.({
-              entry: 'main.js',
+              entry,
               line,
               client,
               decision: 'missing-integration',
@@ -103,7 +104,8 @@ export default function betterCSR({
           let contract
           if (target?.id === resolve(root, service.file) && !target.external) {
             serviceCode = readFileSync(target.id, 'utf8')
-            if (verifyService(this.parse(serviceCode), service.name)) {
+            const source = await parseSibling(this, serviceCode, target.id)
+            if (verifyService(source, service.name)) {
               const loaded = await this.load({ id: target.id })
               contract = verifyService(this.parse(loaded.code), service.name)
             }
@@ -121,7 +123,7 @@ export default function betterCSR({
       }
       const supported =
         allowed &&
-        html.includes('<script type="module" src="/main.js"></script>') &&
+        html.includes(`<script type="module" src="/${entry}"></script>`) &&
         (html.match(/<script\b/gi) || []).length === 1 &&
         !/<base\b|<!--/i.test(html)
       for (const {
@@ -138,7 +140,7 @@ export default function betterCSR({
         const route = approve?.route
         const approved =
           typeof binding === 'string' &&
-          approve?.entry === 'main.js' &&
+          approve?.entry === entry &&
           typeof route === 'string' &&
           /^\/(?:[\w-]+\/)*[\w-]*$/.test(route) &&
           critical !== false &&
@@ -198,7 +200,7 @@ export default function betterCSR({
         }
         const startupCandidate = Boolean(supported && !reason && binding && path)
         onReport?.({
-          entry: 'main.js',
+          entry,
           line,
           startupCandidate,
           critical,
@@ -212,7 +214,7 @@ export default function betterCSR({
         const detail = startupCandidate
           ? ' (startup candidate: ' + binding + ' → ' + path + ')'
           : ''
-        this.info('main.js line ' + line + ' ' + decision + detail)
+        this.info(entry + ' line ' + line + ' ' + decision + detail)
       }
       if (!plan) {
         if (strict && approve && mode === 'explicit') this.error('Approved entry was not eligible')

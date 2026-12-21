@@ -1,3 +1,11 @@
+// Strip type syntax before validating a sibling module's original source.
+// The caller also validates the final code returned by the Vite pipeline.
+export async function parseSibling(ctx, code, id) {
+  if (!id.endsWith('.ts')) return ctx.parse(code)
+  const { transformWithOxc } = await import('vite')
+  return ctx.parse((await transformWithOxc(code, id)).code)
+}
+
 // A closed grammar for a single imported, stateless service.
 // No source is executed here. Only known AST shapes generate code.
 export function serviceDemand(ast) {
@@ -5,8 +13,8 @@ export function serviceDemand(ast) {
   if (
     imp?.type !== 'ImportDeclaration' ||
     imp.specifiers.length !== 1 ||
-    !/^\.\/[\w-]+\.js$/.test(imp.source.value) ||
-    imp.source.value === './main.js' ||
+    !/^\.\/[\w-]+\.(js|ts)$/.test(imp.source.value) ||
+    ['./main.js', './main.ts'].includes(imp.source.value) ||
     ast.body.slice(1).some((n) => n.source || n.type === 'ImportDeclaration')
   )
     return
