@@ -4,7 +4,7 @@ export default {
   plugins: [
     betterCSR({
       mode: process.env.AQ_MODE ?? 'analyze',
-      approve: { entry: 'main.js', route: '/', binding: 'catalog', publicRead: true },
+      approve: { entry: 'main.js', route: '/', publicRead: true },
     }),
   ],
 }

@@ -4,7 +4,11 @@ import { createRoot } from 'react-dom/client'
 function Directory() {
   const [users, setUsers] = useState(null)
   useEffect(() => {
-    const catalog = fetch('/api/users.json', { credentials: 'omit', redirect: 'error' })
+    const catalog = fetch('/api/users.json', {
+      critical: true,
+      credentials: 'omit',
+      redirect: 'error',
+    })
     catalog
       .then((response) => {
         if (!response.ok) throw new Error('Directory unavailable')

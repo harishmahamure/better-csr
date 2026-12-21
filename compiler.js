@@ -48,7 +48,7 @@ export function verifyService(ast, name) {
   const [statement] = fn.body.body
   if (statement.type !== 'ReturnStatement') return
   const result = statement.argument
-  if (validFetch(result)) return { path: result.arguments[0].value }
+  if (validFetch(result)) return { path: result.arguments[0].value, critical: criticalFlag(result) }
   if (
     result?.type !== 'CallExpression' ||
     result.optional ||
@@ -70,7 +70,11 @@ export function verifyService(ast, name) {
     arrow.body.callee.object.name !== arrow.params[0].name
   )
     return
-  return { path: result.callee.object.arguments[0].value, micro: true }
+  return {
+    path: result.callee.object.arguments[0].value,
+    micro: true,
+    critical: criticalFlag(result.callee.object),
+  }
 }
 
 function member(node, name) {
@@ -80,6 +84,20 @@ function member(node, name) {
     !node.computed &&
     node.property.name === name
   )
+}
+
+// Only a literal boolean is a marker. Leave all other properties for
+// the adapter's exact options check, including duplicates and spreads.
+export function criticalFlag(call) {
+  const options = call.arguments[1]
+  if (options?.type !== 'ObjectExpression') return
+  const flag = options.properties.find((p) => !p.computed && p.key?.name === 'critical')
+  if (
+    flag?.kind === 'init' &&
+    flag.value.type === 'Literal' &&
+    typeof flag.value.value === 'boolean'
+  )
+    return flag.value.value
 }
 
 export function validFetch(call) {
@@ -96,7 +114,7 @@ export function validFetch(call) {
     typeof path.value === 'string' &&
     /^\/api\/[a-zA-Z0-9_-]+\.json$/.test(path.value) &&
     init.type === 'ObjectExpression' &&
-    init.properties.length === 2 &&
+    init.properties.length === (criticalFlag(call) === undefined ? 2 : 3) &&
     Object.entries({ credentials: 'omit', redirect: 'error' }).every(([key, value]) =>
       init.properties.some(
         (p) =>

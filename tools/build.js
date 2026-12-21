@@ -17,7 +17,7 @@ export async function fixture(root, mode) {
               mode,
               strict: true,
               onReport: (row) => operations.push(row),
-              approve: { entry: 'main.js', route: '/', binding: 'catalog', publicRead: true },
+              approve: { entry: 'main.js', route: '/', publicRead: true },
             }),
           ],
   })

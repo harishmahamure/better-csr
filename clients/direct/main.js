@@ -1,5 +1,6 @@
 import axios from 'axios'
 const catalog = axios.get('/api/catalog.json', {
+  critical: true,
   adapter: 'fetch',
   withCredentials: false,
   withXSRFToken: false,

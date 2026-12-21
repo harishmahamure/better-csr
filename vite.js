@@ -5,7 +5,7 @@ import { gzipSync } from 'node:zlib'
 import { renderDocument, criticalSheet } from './document.js'
 import { adapterDemand } from './adapters.js'
 import { launch } from './runtime.js'
-import { serviceDemand, verifyService, validFetch } from './compiler.js'
+import { criticalFlag, serviceDemand, verifyService, validFetch } from './compiler.js'
 
 const digest = (value) => createHash('sha256').update(value).digest('hex')
 const decoder = 'export default response => response.json()'
@@ -127,6 +127,7 @@ export default function betterCSR({
       for (const {
         call,
         binding,
+        critical = criticalFlag(call),
         path,
         reason,
         micro,
@@ -140,7 +141,8 @@ export default function betterCSR({
           approve?.entry === 'main.js' &&
           typeof route === 'string' &&
           /^\/(?:[\w-]+\/)*[\w-]*$/.test(route) &&
-          approve.binding === binding &&
+          critical !== false &&
+          (approve.binding === undefined ? critical === true : approve.binding === binding) &&
           approve.publicRead === true
         let decision =
           reason ??
@@ -194,16 +196,23 @@ export default function betterCSR({
               })
           }
         }
+        const startupCandidate = Boolean(supported && !reason && binding && path)
         onReport?.({
           entry: 'main.js',
           line,
+          startupCandidate,
+          critical,
+          ...(startupCandidate ? { binding, endpoint: path } : {}),
           decision,
           launcherGzip: bytes,
           owner: owner ?? 'fetch',
           strategy: reason ? 'native' : micro || module ? 'microbundle' : 'fetch',
           moduleGzip: micro ? gzipSync(decoder).length : 0,
         })
-        this.info('main.js line ' + line + ' ' + decision)
+        const detail = startupCandidate
+          ? ' (startup candidate: ' + binding + ' → ' + path + ')'
+          : ''
+        this.info('main.js line ' + line + ' ' + decision + detail)
       }
       if (!plan) {
         if (strict && approve && mode === 'explicit') this.error('Approved entry was not eligible')

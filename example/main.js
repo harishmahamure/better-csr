@@ -1,4 +1,8 @@
-const catalog = fetch('/api/catalog.json', { credentials: 'omit', redirect: 'error' })
+const catalog = fetch('/api/catalog.json', {
+  critical: true,
+  credentials: 'omit',
+  redirect: 'error',
+})
 
 async function render(request) {
   const main = document.querySelector('main')

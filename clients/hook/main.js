@@ -7,7 +7,9 @@ function App() {
   const catalog = useQuery({
     queryKey: ['catalog'],
     queryFn: () =>
-      fetch('/api/catalog.json', { credentials: 'omit', redirect: 'error' }).then((r) => r.json()),
+      fetch('/api/catalog.json', { critical: true, credentials: 'omit', redirect: 'error' }).then(
+        (r) => r.json(),
+      ),
   })
   return catalog.data?.title ?? 'Loading catalog…'
 }

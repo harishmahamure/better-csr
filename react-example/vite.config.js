@@ -22,7 +22,6 @@ export default ({ mode }) => ({
         approve: {
           entry: 'main.js',
           route: '/',
-          binding: 'catalog',
           publicRead: true,
         },
         rendering: { mode: 'loader', inlineStyles: true },

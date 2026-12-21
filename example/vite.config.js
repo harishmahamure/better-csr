@@ -12,7 +12,6 @@ export default ({ mode }) => ({
             approve: {
               entry: 'main.js',
               route: '/',
-              binding: 'catalog',
               publicRead: true,
             },
           }),

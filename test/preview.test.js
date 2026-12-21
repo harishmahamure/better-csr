@@ -4,7 +4,7 @@ import vm from 'node:vm'
 import { build } from 'vite'
 import betterCSR from '../vite.js'
 
-async function compile(mode, source) {
+async function compile(mode, source, approval = { binding: 'catalog' }) {
   const reports = []
   const { output } = await build({
     root: 'example',
@@ -22,7 +22,7 @@ async function compile(mode, source) {
         betterCSR({
           mode,
           onReport: (row) => reports.push(row),
-          approve: { entry: 'main.js', route: '/', binding: 'catalog', publicRead: true },
+          approve: { entry: 'main.js', route: '/', publicRead: true, ...approval },
         }),
     ],
   })
@@ -126,4 +126,58 @@ test('unverified calls stay native', async () => {
     assert.equal(result.script, undefined)
     assert.equal(result.reports.length, 1)
   }
+})
+
+test('reports the startup binding and endpoint without promoting later requests', async () => {
+  for (const mode of ['analyze', 'explicit']) {
+    const { reports } = await compile(mode)
+    const [first, refresh] = reports
+    assert.equal(first.startupCandidate, true)
+    assert.equal(first.binding, 'catalog')
+    assert.equal(first.endpoint, '/api/catalog.json')
+    assert.equal(refresh.startupCandidate, false)
+    assert.equal(refresh.endpoint, undefined)
+  }
+})
+
+test('unsupported requests do not expose URL parameters in the report', async () => {
+  const { reports, script } = await compile(
+    'analyze',
+    "const user = fetch('/api/me.json?token=private')",
+  )
+  assert.equal(reports[0].startupCandidate, false)
+  assert.equal(JSON.stringify(reports).includes('private'), false)
+  assert.equal(script, undefined)
+})
+
+test('marker approval requires literal true on an eligible startup read', async () => {
+  const read = (opts) =>
+    "const items = fetch('/api/catalog.json', {credentials:'omit',redirect:'error'," + opts + '})'
+  const marked = await compile('explicit', read('critical:true'), {})
+  assert.equal(marked.reports[0].critical, true)
+  assert.equal(marked.reports[0].decision, 'selected')
+  assert.ok(marked.script)
+  for (const opts of [
+    '',
+    'critical:false',
+    'critical:enabled',
+    'critical:1',
+    'critical:true,method:"POST"',
+    'critical:true,critical:false',
+  ]) {
+    assert.equal((await compile('explicit', read(opts), {})).script, undefined)
+  }
+  assert.equal(
+    (await compile('explicit', read('critical:false'), { binding: 'items' })).script,
+    undefined,
+  )
+  assert.ok((await compile('explicit', read(''), { binding: 'items' })).script)
+  assert.equal(
+    (await compile('explicit', read('critical:true'), { publicRead: false })).script,
+    undefined,
+  )
+  assert.equal(
+    (await compile('explicit', 'button.onclick=()=>{' + read('critical:true') + '}', {})).script,
+    undefined,
+  )
 })

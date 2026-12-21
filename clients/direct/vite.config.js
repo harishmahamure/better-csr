@@ -7,7 +7,7 @@ export default {
       moduleBudget: 32768,
       approve: {
         entry: 'main.js',
-        binding: 'catalog',
+
         route: '/',
         publicRead: true,
       },

@@ -2,7 +2,7 @@ import type { Plugin } from 'vite'
 
 export interface BetterCSROptions {
   mode?: 'off' | 'analyze' | 'explicit'
-  approve?: { entry: 'main.js'; route: string; binding: string; publicRead: true }
+  approve?: { entry: 'main.js'; route: string; binding?: string; publicRead: true }
   adapters?: { axios?: boolean; react?: boolean; query?: boolean }
   moduleBudget?: number
   strict?: boolean
@@ -18,6 +18,10 @@ export interface BetterCSROptions {
   onReport?: (report: {
     entry?: string
     line?: number
+    startupCandidate?: boolean
+    critical?: boolean
+    binding?: string
+    endpoint?: string
     client?: string
     owner?: string
     strategy?: string

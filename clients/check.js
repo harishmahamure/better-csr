@@ -18,7 +18,7 @@ async function fixture(name, mode, moduleBudget) {
         mode,
         moduleBudget,
         adapters: { axios: true, query: true, react: true },
-        approve: { entry: 'main.js', binding: 'catalog', route: '/', publicRead: true },
+        approve: { entry: 'main.js', route: '/', publicRead: true },
         onReport: (row) => rows.push(row),
       }),
     ],
@@ -197,7 +197,7 @@ for (const [name, before, after] of [
         mode: 'explicit',
         moduleBudget: 32768,
         adapters: { react: true, query: true, axios: true },
-        approve: { entry: 'main.js', route: '/', binding: 'catalog', publicRead: true },
+        approve: { entry: 'main.js', route: '/', publicRead: true },
       }),
     ],
   })

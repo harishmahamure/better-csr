@@ -1,6 +1,6 @@
 import { dirname, resolve } from 'node:path'
 import { readFileSync } from 'node:fs'
-import { validFetch } from './compiler.js'
+import { criticalFlag, validFetch } from './compiler.js'
 
 function fields(node, keys) {
   if (node?.type !== 'ObjectExpression' || node.properties.length !== keys.length) return
@@ -157,14 +157,26 @@ export async function adapterDemand(ctx, ast, id, enabled) {
   if (ast.body.slice(2).some((n) => mentions(n, local))) return
   if (!local || !method(call, local, 'get')) return
   const [url, options] = call.arguments
+  const critical = criticalFlag(call)
+  let config = options
+  if (critical !== undefined) {
+    const properties = options.properties.filter((p) => p.computed || p.key?.name !== 'critical')
+    if (properties.length !== options.properties.length - 1) return
+    config = { ...options, properties }
+  }
   if (typeof url?.value !== 'string' || !/^\/api\/[a-zA-Z0-9_-]+\.json$/.test(url.value)) return
   const direct = source === 'axios'
   let target
   if (direct) {
-    if (call.arguments.length !== 2 || !axiosOptions(options)) return
+    if (call.arguments.length !== 2 || !axiosOptions(config)) return
     target = await pinned(ctx, source, id, '1.18.1')
   } else {
-    if (call.arguments.length !== 1) return
+    if (
+      critical === undefined
+        ? call.arguments.length !== 1
+        : call.arguments.length !== 2 || config.properties.length
+    )
+      return
     target = (await ctx.resolve(source, id))?.id
     if (
       target !== resolve(dirname(id), source) ||

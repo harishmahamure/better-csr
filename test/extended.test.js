@@ -6,7 +6,7 @@ import betterCSR from '../vite.js'
 import { renderDocument } from '../document.js'
 
 const reports = []
-const approve = { entry: 'main.js', route: '/', binding: 'catalog', publicRead: true }
+const approve = { entry: 'main.js', route: '/', publicRead: true }
 async function compile(root, options) {
   return (
     await build({

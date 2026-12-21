@@ -5,7 +5,7 @@ export default {
       mode: process.env.AQ_MODE ?? 'analyze',
       adapters: { react: true, query: true },
       moduleBudget: 32768,
-      approve: { entry: 'main.js', binding: 'catalog', route: '/', publicRead: true },
+      approve: { entry: 'main.js', route: '/', publicRead: true },
     }),
   ],
 }

@@ -4,11 +4,11 @@ This example loads ten public profiles and displays their names, cities and
 email links. A Vite production build adds the Better CSR loading screen and
 starts the request before React mounts. The same component runs in both builds.
 
+The `critical: true` flag in `main.js` selects the public users request. The Vite config approves the page and enables strict checks. To compare against ordinary React loading, use `npm run baseline`.
+
 ## Run locally
 
 Use Node 26. In this directory, install dependencies with `npm install`.
-For an unpublished starter generated from a tarball, use
-`npm install -D /absolute/path/to/harishmahamure-better-csr-VERSION.tgz` instead.
 
 | Command            | Data                 | Startup    |
 | ------------------ | -------------------- | ---------- |
