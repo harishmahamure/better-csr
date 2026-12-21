@@ -1,0 +1,1018 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Better CSR • React and Vite documentation</title>
+<meta name="description" content="Start a public request during HTML parsing. Learn the Vite plugin API, explore typed examples and watch the React benchmark.">
+<link rel="stylesheet" href="site.css"><script defer src="site.js"></script></head>
+<body id="top"><header><a class="brand" href="#top"><i aria-hidden="true">↗</i>Better CSR</a>
+<a class="wide" href="#benchmark">Benchmark</a><a href="https://github.com/harishmahamure/better-csr">GitHub ↗</a>
+<button id="menu" aria-controls="topics" aria-expanded="false">Menu</button></header>
+<div class="layout"><nav id="topics" aria-label="Documentation">
+<input type="search" aria-label="Filter topics" placeholder="Filter topics…">
+<a class="level2" href="#top">Overview</a><a class="level3" href="#benchmark">Slow 4G benchmark</a>
+<a class="level2" href="#quick-start-with-react">Quick start with React</a><a class="level3" href="#1-install-in-your-vite-app">1. Install in your Vite app</a><a class="level3" href="#2-configure-vite-config-js">2. Configure vite.config.js</a><a class="level3" href="#3-set-up-index-html">3. Set up index.html</a><a class="level3" href="#4-mark-the-request-in-main-js">4. Mark the request in main.js</a><a class="level3" href="#5-check-it-in-your-browser">5. Check it in your browser</a><a class="level2" href="#bettercsr-options">betterCSR(options)</a><a class="level3" href="#what-does-explicit-mean">What does explicit mean?</a><a class="level3" href="#which-calls-start-early">Which calls start early?</a><a class="level2" href="#typescript-examples">TypeScript examples</a><a class="level3" href="#typed-vite-config-ts">Typed vite.config.ts</a><a class="level3" href="#react-query-with-usequery">React Query with useQuery</a><a class="level3" href="#react-with-useeffect">React with useEffect</a><a class="level3" href="#native-fetch">Native Fetch</a><a class="level3" href="#tanstack-query-with-fetchquery">TanStack Query with fetchQuery</a><a class="level3" href="#axios-get">Axios GET</a><a class="level3" href="#shared-axios-client">Shared Axios client</a><a class="level3" href="#local-service">Local service</a><a class="level3" href="#verify-your-typescript-build">Verify your TypeScript build</a><a class="level2" href="#rendering-options">rendering options</a><a class="level2" href="#customize-the-loading-screen">Customize the loading screen</a><a class="level3" href="#style-the-built-in-loader">Style the built-in loader</a><a class="level3" href="#use-your-own-text-and-html">Use your own text and HTML</a><a class="level2" href="#onreport-and-troubleshooting">onReport and troubleshooting</a><a class="level3" href="#preview-the-candidates">Preview the candidates</a><a class="level3" href="#does-it-check-every-page-and-api">Does it check every page and API?</a><a class="level3" href="#why-was-my-request-skipped">Why was my request skipped?</a><a class="level3" href="#what-happens-in-the-browser">What happens in the browser?</a><a class="level2" href="#directory-source">Directory source</a><a class="level3" href="#typed-directory">Typed directory</a>
+</nav>
+<main><div class="intro"><div class="tag">VITE PLUGIN &nbsp; / &nbsp; REACT 19 &nbsp; / &nbsp; PREVIEW</div>
+<h1>Fetch while React downloads.</h1>
+<p>Mark one public request with <code>critical: true</code>. Better CSR starts it during HTML parsing and lets your app reuse the response when it mounts.</p>
+<div class="actions"><a href="#quick-start-with-react">Quick start →</a><a href="#typescript-examples">TypeScript examples</a></div></div>
+<h2 id="benchmark">Slow 4G benchmark</h2>
+<p>The directory appeared in the DOM <b>838 ms earlier</b> with Better CSR across five paired runs. Both pages fetched ten users from DummyJSON with one GET each.</p>
+<video controls playsinline preload="none" poster="welcome.png" aria-label="Side-by-side recording of React and Better CSR with a custom People welcome screen" src="better-csr-slow-4g.mp4"></video>
+<div class="files"><a href="better-csr-slow-4g.mp4" download>Download MP4 ↓</a><a href="better-csr-slow-4g.json">Raw timings ↗</a></div>
+<table><thead><tr><th>Median</th><th>React</th><th>Better CSR</th></tr></thead><tbody><tr><td>First contentful paint</td><td>1,044 ms</td><td>212 ms</td></tr><tr><td>API request starts</td><td>1,032 ms</td><td>195 ms</td></tr><tr><td>React mounts</td><td>1,031 ms</td><td>1,040 ms</td></tr><tr><td>API duration</td><td>1,007 ms</td><td>1,004 ms</td></tr><tr><td>Users in the DOM</td><td>2,040 ms</td><td>1,202 ms</td></tr></tbody></table>
+<details><summary>How the comparison works</summary><p>Both production builds run side by side in Chromium 159.0.8154.108, with caching disabled. Simulated Slow 4G uses 1.6 Mbps down, 750 kbps up and 150 ms latency. A local proxy waits for both the live DummyJSON response and a 1,000 ms timer. No delay is added to JavaScript.</p><p>Plain React renders the People welcome screen and starts the request after mounting. Better CSR delivers that screen and its styles in the HTML and starts the same request earlier. This measures their combined effect. First paint can be the welcome screen. A DOM insertion can precede visible pixels. Results depend on the network, bundle and server.</p></details>
+<p class="notice"><b>Preview documentation.</b> These examples cover the current development build. The scoped npm package was unavailable at the last registry check. The registry install command applies once published.</p>
+<h2 id="quick-start-with-react"><a href="#quick-start-with-react">Quick start with React</a></h2><h3 id="1-install-in-your-vite-app"><a href="#1-install-in-your-vite-app">1. Install in your Vite app</a></h3><div class="sample"><div class="cap">sh<button type="button">Copy</button></div><pre><code>npm install <span class="hljs-attr">-D</span> @harishmahamure/better-csr</code></pre></div><p>Use an ESM Vite client build served from <code>/</code>. The effect adapter requires
+React and React DOM <strong>19.3.0</strong>. This example uses Vite 8.4.0 and JavaScript.
+For TypeScript, see the Fetch, Axios and React Query examples below.</p>
+<h3 id="2-configure-vite-config-js"><a href="#2-configure-vite-config-js">2. Configure vite.config.js</a></h3><div class="sample"><div class="cap">js<button type="button">Copy</button></div><pre><code><span class="hljs-keyword">import</span> betterCSR <span class="hljs-keyword">from</span> <span class="hljs-string">&#x27;@harishmahamure/better-csr/vite&#x27;</span>
+
+<span class="hljs-keyword">export</span> <span class="hljs-keyword">default</span> {
+  <span class="hljs-attr">plugins</span>: [
+    <span class="hljs-title function_">betterCSR</span>({
+      <span class="hljs-attr">mode</span>: <span class="hljs-string">&#x27;explicit&#x27;</span>,
+      <span class="hljs-attr">adapters</span>: { <span class="hljs-attr">react</span>: <span class="hljs-literal">true</span> },
+      <span class="hljs-attr">approve</span>: { <span class="hljs-attr">entry</span>: <span class="hljs-string">&#x27;main.js&#x27;</span>, <span class="hljs-attr">route</span>: <span class="hljs-string">&#x27;/&#x27;</span>, <span class="hljs-attr">publicRead</span>: <span class="hljs-literal">true</span> },
+    }),
+  ],
+}</code></pre></div><h3 id="3-set-up-index-html"><a href="#3-set-up-index-html">3. Set up index.html</a></h3><p>Keep the single module tag exactly as shown. React mounts in <code>main</code>.
+The empty div is the insertion point for the optional loader.</p>
+<div class="sample"><div class="cap">html<button type="button">Copy</button></div><pre><code><span class="hljs-meta">&lt;!doctype <span class="hljs-keyword">html</span>&gt;</span>
+<span class="hljs-tag">&lt;<span class="hljs-name">html</span> <span class="hljs-attr">lang</span>=<span class="hljs-string">&quot;en&quot;</span>&gt;</span>
+  <span class="hljs-tag">&lt;<span class="hljs-name">head</span>&gt;</span>
+    <span class="hljs-tag">&lt;<span class="hljs-name">title</span>&gt;</span>Products<span class="hljs-tag">&lt;/<span class="hljs-name">title</span>&gt;</span>
+  <span class="hljs-tag">&lt;/<span class="hljs-name">head</span>&gt;</span>
+  <span class="hljs-tag">&lt;<span class="hljs-name">body</span>&gt;</span>
+    <span class="hljs-tag">&lt;<span class="hljs-name">div</span> <span class="hljs-attr">id</span>=<span class="hljs-string">&quot;root&quot;</span>&gt;</span><span class="hljs-tag">&lt;/<span class="hljs-name">div</span>&gt;</span>
+    <span class="hljs-tag">&lt;<span class="hljs-name">main</span>&gt;</span><span class="hljs-tag">&lt;/<span class="hljs-name">main</span>&gt;</span>
+    <span class="hljs-tag">&lt;<span class="hljs-name">script</span> <span class="hljs-attr">type</span>=<span class="hljs-string">&quot;module&quot;</span> <span class="hljs-attr">src</span>=<span class="hljs-string">&quot;/main.js&quot;</span>&gt;</span><span class="hljs-tag">&lt;/<span class="hljs-name">script</span>&gt;</span>
+  <span class="hljs-tag">&lt;/<span class="hljs-name">body</span>&gt;</span>
+<span class="hljs-tag">&lt;/<span class="hljs-name">html</span>&gt;</span></code></pre></div><h3 id="4-mark-the-request-in-main-js"><a href="#4-mark-the-request-in-main-js">4. Mark the request in main.js</a></h3><p>For local testing, save <code>[{&quot;name&quot;:&quot;Travel mug&quot;}]</code> in <code>public/api/products.json</code>.
+Replace the sample with your own anonymous JSON endpoint when integrating.
+Never mark a request that needs cookies, sign-in, user consent or private data.</p>
+<div class="sample"><div class="cap">js<button type="button">Copy</button></div><pre><code><span class="hljs-keyword">import</span> { createElement, useEffect, useState } <span class="hljs-keyword">from</span> <span class="hljs-string">&#x27;react&#x27;</span>
+<span class="hljs-keyword">import</span> { createRoot } <span class="hljs-keyword">from</span> <span class="hljs-string">&#x27;react-dom/client&#x27;</span>
+
+<span class="hljs-keyword">function</span> <span class="hljs-title function_">Catalog</span>(<span class="hljs-params"></span>) {
+  <span class="hljs-keyword">const</span> [products, setProducts] = <span class="hljs-title function_">useState</span>(<span class="hljs-literal">null</span>)
+  <span class="hljs-title function_">useEffect</span>(<span class="hljs-function">() =&gt;</span> {
+    <span class="hljs-keyword">const</span> catalog = <span class="hljs-title function_">fetch</span>(<span class="hljs-string">&#x27;/api/products.json&#x27;</span>, {
+      <span class="hljs-attr">critical</span>: <span class="hljs-literal">true</span>,
+      <span class="hljs-attr">credentials</span>: <span class="hljs-string">&#x27;omit&#x27;</span>,
+      <span class="hljs-attr">redirect</span>: <span class="hljs-string">&#x27;error&#x27;</span>,
+    })
+    catalog
+      .<span class="hljs-title function_">then</span>(<span class="hljs-function">(<span class="hljs-params">response</span>) =&gt;</span> {
+        <span class="hljs-keyword">if</span> (!response.<span class="hljs-property">ok</span>) <span class="hljs-keyword">throw</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">Error</span>(<span class="hljs-string">&#x27;Catalog unavailable&#x27;</span>)
+        <span class="hljs-keyword">return</span> response.<span class="hljs-title function_">json</span>()
+      })
+      .<span class="hljs-title function_">then</span>(<span class="hljs-function">(<span class="hljs-params">rows</span>) =&gt;</span> <span class="hljs-title function_">setProducts</span>(rows.<span class="hljs-title function_">map</span>(<span class="hljs-function">(<span class="hljs-params">item</span>) =&gt;</span> item.<span class="hljs-property">name</span>)))
+      .<span class="hljs-title function_">catch</span>(<span class="hljs-function">() =&gt;</span> <span class="hljs-title function_">setProducts</span>(<span class="hljs-string">&#x27;error&#x27;</span>))
+  }, [])
+
+  <span class="hljs-keyword">return</span> <span class="hljs-title function_">createElement</span>(
+    <span class="hljs-string">&#x27;section&#x27;</span>,
+    {
+      <span class="hljs-attr">ref</span>: <span class="hljs-function">(<span class="hljs-params">node</span>) =&gt;</span> {
+        <span class="hljs-keyword">if</span> (node &amp;&amp; products !== <span class="hljs-literal">null</span>) <span class="hljs-variable language_">window</span>.<span class="hljs-title function_">dispatchEvent</span>(<span class="hljs-keyword">new</span> <span class="hljs-title class_">Event</span>(<span class="hljs-string">&#x27;aq:commit&#x27;</span>))
+      },
+    },
+    products === <span class="hljs-literal">null</span>
+      ? <span class="hljs-variable language_">document</span>.<span class="hljs-title function_">getElementById</span>(<span class="hljs-string">&#x27;aq-loader&#x27;</span>)
+        ? <span class="hljs-literal">null</span>
+        : <span class="hljs-string">&#x27;Loading products…&#x27;</span>
+      : products === <span class="hljs-string">&#x27;error&#x27;</span>
+        ? <span class="hljs-string">&#x27;Catalog unavailable&#x27;</span>
+        : products.<span class="hljs-title function_">join</span>(<span class="hljs-string">&#x27;, &#x27;</span>) || <span class="hljs-string">&#x27;No products&#x27;</span>,
+  )
+}
+
+<span class="hljs-title function_">createRoot</span>(<span class="hljs-variable language_">document</span>.<span class="hljs-title function_">querySelector</span>(<span class="hljs-string">&#x27;main&#x27;</span>)).<span class="hljs-title function_">render</span>(<span class="hljs-title function_">createElement</span>(<span class="hljs-title class_">Catalog</span>))</code></pre></div><p>The <code>aq:commit</code> event is only needed if you enable the built-in loader or skeleton.</p>
+<h3 id="5-check-it-in-your-browser"><a href="#5-check-it-in-your-browser">5. Check it in your browser</a></h3><div class="sample"><div class="cap">sh<button type="button">Copy</button></div><pre><code>npx vite build
+npx vite preview</code></pre></div><p>Open the printed URL at <code>/</code>. In DevTools → Network, disable caching and reload.
+Filter by <code>products.json</code>. You should see <strong>one GET</strong> starting during HTML
+parsing. React reuses that request when it mounts.</p>
+<p>The plugin runs during <code>vite build</code>. The Vite dev server skips this optimization.</p>
+<h2 id="bettercsr-options"><a href="#bettercsr-options">betterCSR(options)</a></h2><p>Import the default export from <code>@harishmahamure/better-csr/vite</code> and add
+the returned plugin to Vite&#39;s <code>plugins</code> array.</p>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>Usage</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>mode</code></td>
+<td><code>&#39;analyze&#39;</code></td>
+<td>Inspect calls, enable approved requests with <code>&#39;explicit&#39;</code>, or disable with <code>&#39;off&#39;</code>.</td>
+</tr>
+<tr>
+<td><code>approve</code></td>
+<td>unset</td>
+<td>Approve one page and public read for early loading.</td>
+</tr>
+<tr>
+<td><code>adapters</code></td>
+<td><code>{}</code></td>
+<td>Enable <code>react</code>, <code>axios</code> or <code>query</code> individually with <code>true</code>. Native Fetch needs no adapter.</td>
+</tr>
+<tr>
+<td><code>strict</code></td>
+<td><code>false</code></td>
+<td>Fail an explicit build if the analyzed entry cannot satisfy the approval. Also fail on Axios budget errors.</td>
+</tr>
+<tr>
+<td><code>moduleBudget</code></td>
+<td><code>12288</code></td>
+<td>Maximum gzip bytes for the Axios client chunk and its static imports.</td>
+</tr>
+<tr>
+<td><code>rendering</code></td>
+<td>unset</td>
+<td>Configure HTML output separately from request selection.</td>
+</tr>
+<tr>
+<td><code>onReport</code></td>
+<td>unset</td>
+<td>Receive build decisions one row at a time.</td>
+</tr>
+</tbody></table>
+<h3 id="what-does-explicit-mean"><a href="#what-does-explicit-mean">What does <code>explicit</code> mean?</a></h3><p><code>explicit</code> tells Better CSR to start <strong>only the request you approve</strong> during
+HTML parsing. In the example above, these fields identify the request.</p>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>What to enter</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>entry</code></td>
+<td><code>main.js</code>, <code>main.ts</code> or <code>main.tsx</code> at the project root</td>
+</tr>
+<tr>
+<td><code>route</code></td>
+<td>The page that needs the data, here <code>/</code>. A query string or hash skips early fetching.</td>
+</tr>
+<tr>
+<td><code>publicRead</code></td>
+<td>Set to <code>true</code> only if anonymous visitors can safely request this data.</td>
+</tr>
+</tbody></table>
+<h3 id="which-calls-start-early"><a href="#which-calls-start-early">Which calls start early?</a></h3><p>Without <code>approve.binding</code>, the plugin requires a literal <code>critical: true</code>
+on the request. The marker is build-time metadata. It does not set an HTTP
+header or change browser network priority.</p>
+<table>
+<thead>
+<tr>
+<th>Request options</th>
+<th>Behavior</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>critical: true</code></td>
+<td>Start early if the request, page and approval pass the checks.</td>
+</tr>
+<tr>
+<td><code>critical: false</code> or omitted</td>
+<td>Run at the usual time.</td>
+</tr>
+<tr>
+<td><code>critical: someVariable</code></td>
+<td>Unsupported. The build never evaluates application code to decide.</td>
+</tr>
+</tbody></table>
+<p>Place the flag in the fetch options inside a React effect, vanilla entry,
+supported local service or TanStack Query <code>queryFn</code>. For supported Axios
+calls, add it to the second argument of <code>.get()</code> alongside any existing
+options. Keep the other required request settings. The marker cannot
+promote a click handler, conditional request or unsupported page.</p>
+<p><strong>Migrating from binding approval?</strong> Remove <code>binding</code> from <code>approve</code> and
+mark the request itself. Existing configurations with <code>binding: &#39;catalog&#39;</code>
+still allow an unmarked matching variable. An explicit <code>critical: false</code>
+disables early loading even with that legacy configuration.</p>
+<p>With <code>strict: true</code>, an ineligible approved request fails the build so you
+can catch a typo or unsupported effect before shipping.</p>
+<p>To inspect requests first, try <code>mode: &#39;analyze&#39;</code> (the default). It reports
+candidates without starting requests early. Use <code>mode: &#39;off&#39;</code> to disable the plugin.</p>
+<h2 id="typescript-examples"><a href="#typescript-examples">TypeScript examples</a></h2><p>Choose <strong>one</strong> entry below. Each example uses the same <code>/api/products.json</code>
+array from the quick start. Set the module script in <code>index.html</code> to match
+the entry, for example <code>&lt;script type=&quot;module&quot; src=&quot;/main.tsx&quot;&gt;&lt;/script&gt;</code>.
+Keep a single empty <code>&lt;main&gt;&lt;/main&gt;</code> for the result.</p>
+<p>Use TypeScript with <code>&quot;strict&quot;: true</code>, <code>&quot;module&quot;: &quot;ESNext&quot;</code> and
+<code>&quot;moduleResolution&quot;: &quot;Bundler&quot;</code>. For TSX, add <code>&quot;jsx&quot;: &quot;react-jsx&quot;</code> and
+install <code>@types/react</code> and <code>@types/react-dom</code>. Include the type-only import
+shown in each example in your entry or a shared <code>env.d.ts</code>. It adds
+<code>critical?: boolean</code> to the client options without importing Vite in the browser.</p>
+<table>
+<thead>
+<tr>
+<th>Client</th>
+<th>Entry</th>
+<th><code>adapters</code></th>
+<th>Put <code>critical: true</code> on</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>React Query <code>useQuery</code></td>
+<td><code>main.tsx</code></td>
+<td><code>{ react: true, query: true }</code></td>
+<td>The fetch inside <code>queryFn</code></td>
+</tr>
+<tr>
+<td>React <code>useEffect</code></td>
+<td><code>main.tsx</code></td>
+<td><code>{ react: true }</code></td>
+<td>The first fetch inside the effect</td>
+</tr>
+<tr>
+<td>Fetch</td>
+<td><code>main.ts</code></td>
+<td><code>{}</code></td>
+<td>The first fetch</td>
+</tr>
+<tr>
+<td>QueryClient <code>fetchQuery</code></td>
+<td><code>main.ts</code></td>
+<td><code>{ query: true }</code></td>
+<td>The fetch inside <code>queryFn</code></td>
+</tr>
+<tr>
+<td>Axios</td>
+<td><code>main.ts</code></td>
+<td><code>{ axios: true }</code></td>
+<td>The GET options</td>
+</tr>
+<tr>
+<td>Local service</td>
+<td><code>main.ts</code></td>
+<td><code>{}</code></td>
+<td>The fetch in the service</td>
+</tr>
+</tbody></table>
+<h3 id="typed-vite-config-ts"><a href="#typed-vite-config-ts">Typed vite.config.ts</a></h3><p>This configuration is for React Query. Change <code>entry</code> and <code>adapters</code>
+together using the table. For Axios also set <code>moduleBudget: 32768</code> to
+allow the larger client bundle.</p>
+<div class="sample"><div class="cap">ts<button type="button">Copy</button></div><pre><code><span class="hljs-keyword">import</span> { defineConfig } <span class="hljs-keyword">from</span> <span class="hljs-string">&#x27;vite&#x27;</span>
+<span class="hljs-keyword">import</span> betterCSR, { <span class="hljs-keyword">type</span> <span class="hljs-title class_">BetterCSROptions</span> } <span class="hljs-keyword">from</span> <span class="hljs-string">&#x27;@harishmahamure/better-csr/vite&#x27;</span>
+
+<span class="hljs-keyword">const</span> options = {
+  <span class="hljs-attr">mode</span>: <span class="hljs-string">&#x27;explicit&#x27;</span>,
+  <span class="hljs-attr">strict</span>: <span class="hljs-literal">true</span>,
+  <span class="hljs-attr">approve</span>: { <span class="hljs-attr">entry</span>: <span class="hljs-string">&#x27;main.tsx&#x27;</span>, <span class="hljs-attr">route</span>: <span class="hljs-string">&#x27;/&#x27;</span>, <span class="hljs-attr">publicRead</span>: <span class="hljs-literal">true</span> },
+  <span class="hljs-attr">adapters</span>: { <span class="hljs-attr">react</span>: <span class="hljs-literal">true</span>, <span class="hljs-attr">query</span>: <span class="hljs-literal">true</span> },
+  <span class="hljs-title function_">onReport</span>(<span class="hljs-params">row</span>) {
+    <span class="hljs-keyword">if</span> (row.<span class="hljs-property">startupCandidate</span>) <span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(row.<span class="hljs-property">entry</span>, row.<span class="hljs-property">endpoint</span>, row.<span class="hljs-property">decision</span>)
+  },
+} <span class="hljs-keyword">satisfies</span> <span class="hljs-title class_">BetterCSROptions</span>
+
+<span class="hljs-keyword">export</span> <span class="hljs-keyword">default</span> <span class="hljs-title function_">defineConfig</span>({ <span class="hljs-attr">plugins</span>: [<span class="hljs-title function_">betterCSR</span>(options)] })</code></pre></div><h3 id="react-query-with-usequery"><a href="#react-query-with-usequery">React Query with useQuery</a></h3><p>Install <code>@tanstack/react-query@5.90.12</code> and use React and React DOM
+19.3.0. Better CSR supplies the early response to <code>queryFn</code>. React Query
+still manages the cache, retries and later refetches. Use a single literal
+query key and the inline decoder shown below.</p>
+<div class="sample"><div class="cap">tsx<button type="button">Copy</button></div><pre><code><span class="hljs-comment">// react-query/main.tsx</span>
+<span class="hljs-keyword">import</span> <span class="hljs-keyword">type</span> {} <span class="hljs-keyword">from</span> <span class="hljs-string">&#x27;@harishmahamure/better-csr/fetch&#x27;</span>
+<span class="hljs-keyword">import</span> { createRoot } <span class="hljs-keyword">from</span> <span class="hljs-string">&#x27;react-dom/client&#x27;</span>
+<span class="hljs-keyword">import</span> { <span class="hljs-title class_">QueryClient</span>, <span class="hljs-title class_">QueryClientProvider</span>, useQuery } <span class="hljs-keyword">from</span> <span class="hljs-string">&#x27;@tanstack/react-query&#x27;</span>
+
+<span class="hljs-keyword">type</span> <span class="hljs-title class_">Product</span> = { <span class="hljs-attr">name</span>: <span class="hljs-built_in">string</span> }
+<span class="hljs-keyword">const</span> client = <span class="hljs-keyword">new</span> <span class="hljs-title class_">QueryClient</span>()
+
+<span class="hljs-keyword">function</span> <span class="hljs-title function_">Catalog</span>(<span class="hljs-params"></span>) {
+  <span class="hljs-keyword">const</span> products = useQuery&lt;<span class="hljs-title class_">Product</span>[]&gt;({
+    <span class="hljs-attr">queryKey</span>: [<span class="hljs-string">&#x27;products&#x27;</span>],
+    <span class="hljs-attr">queryFn</span>: <span class="hljs-function">() =&gt;</span>
+      <span class="hljs-title function_">fetch</span>(<span class="hljs-string">&#x27;/api/products.json&#x27;</span>, { <span class="hljs-attr">critical</span>: <span class="hljs-literal">true</span>, <span class="hljs-attr">credentials</span>: <span class="hljs-string">&#x27;omit&#x27;</span>, <span class="hljs-attr">redirect</span>: <span class="hljs-string">&#x27;error&#x27;</span> }).<span class="hljs-title function_">then</span>(
+        <span class="hljs-function">(<span class="hljs-params">response</span>) =&gt;</span> response.<span class="hljs-title function_">json</span>(),
+      ),
+  })
+  <span class="hljs-keyword">return</span> (
+    <span class="language-xml"><span class="hljs-tag">&lt;<span class="hljs-name">p</span>&gt;</span>
+      {products.isError
+        ? &#x27;Request failed&#x27;
+        : (products.data?.map((p) =&gt; p.name).join(&#x27;, &#x27;) ?? &#x27;Loading…&#x27;)}
+    <span class="hljs-tag">&lt;/<span class="hljs-name">p</span>&gt;</span></span>
+  )
+}
+
+<span class="hljs-title function_">createRoot</span>(<span class="hljs-variable language_">document</span>.<span class="hljs-title function_">querySelector</span>(<span class="hljs-string">&#x27;main&#x27;</span>)!).<span class="hljs-title function_">render</span>(
+  <span class="language-xml"><span class="hljs-tag">&lt;<span class="hljs-name">QueryClientProvider</span> <span class="hljs-attr">client</span>=<span class="hljs-string">{client}</span>&gt;</span>
+    <span class="hljs-tag">&lt;<span class="hljs-name">Catalog</span> /&gt;</span>
+  <span class="hljs-tag">&lt;/<span class="hljs-name">QueryClientProvider</span>&gt;</span></span>,
+)</code></pre></div><p>The supported Query decoder calls <code>response.json()</code> directly. Fetch resolves
+on HTTP errors, so a 4xx response containing JSON can still reach the cache.
+If you need a custom status check or schema parser, keep that query on
+its normal schedule or use the effect example below. A generic type
+describes the expected data without validating the response at runtime.</p>
+<h3 id="react-with-useeffect"><a href="#react-with-useeffect">React with useEffect</a></h3><div class="sample"><div class="cap">tsx<button type="button">Copy</button></div><pre><code><span class="hljs-comment">// effect/main.tsx</span>
+<span class="hljs-keyword">import</span> <span class="hljs-keyword">type</span> {} <span class="hljs-keyword">from</span> <span class="hljs-string">&#x27;@harishmahamure/better-csr/fetch&#x27;</span>
+<span class="hljs-keyword">import</span> { useEffect, useState } <span class="hljs-keyword">from</span> <span class="hljs-string">&#x27;react&#x27;</span>
+<span class="hljs-keyword">import</span> { createRoot } <span class="hljs-keyword">from</span> <span class="hljs-string">&#x27;react-dom/client&#x27;</span>
+
+<span class="hljs-keyword">type</span> <span class="hljs-title class_">Product</span> = { <span class="hljs-attr">name</span>: <span class="hljs-built_in">string</span> }
+
+<span class="hljs-keyword">function</span> <span class="hljs-title function_">Catalog</span>(<span class="hljs-params"></span>) {
+  <span class="hljs-keyword">const</span> [message, setMessage] = useState&lt;<span class="hljs-built_in">string</span>&gt;(<span class="hljs-string">&#x27;Loading…&#x27;</span>)
+  <span class="hljs-title function_">useEffect</span>(<span class="hljs-function">() =&gt;</span> {
+    <span class="hljs-keyword">const</span> products = <span class="hljs-title function_">fetch</span>(<span class="hljs-string">&#x27;/api/products.json&#x27;</span>, {
+      <span class="hljs-attr">critical</span>: <span class="hljs-literal">true</span>,
+      <span class="hljs-attr">credentials</span>: <span class="hljs-string">&#x27;omit&#x27;</span>,
+      <span class="hljs-attr">redirect</span>: <span class="hljs-string">&#x27;error&#x27;</span>,
+    })
+    products
+      .<span class="hljs-title function_">then</span>(<span class="hljs-title function_">async</span> (response) =&gt; {
+        <span class="hljs-keyword">if</span> (!response.<span class="hljs-property">ok</span>) <span class="hljs-keyword">throw</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">Error</span>(<span class="hljs-string">&#x27;Request failed&#x27;</span>)
+        <span class="hljs-keyword">const</span> <span class="hljs-attr">rows</span>: <span class="hljs-title class_">Product</span>[] = <span class="hljs-keyword">await</span> response.<span class="hljs-title function_">json</span>()
+        <span class="hljs-title function_">setMessage</span>(rows.<span class="hljs-title function_">map</span>(<span class="hljs-function">(<span class="hljs-params">row</span>) =&gt;</span> row.<span class="hljs-property">name</span>).<span class="hljs-title function_">join</span>(<span class="hljs-string">&#x27;, &#x27;</span>) || <span class="hljs-string">&#x27;No products&#x27;</span>)
+      })
+      .<span class="hljs-title function_">catch</span>(<span class="hljs-function">() =&gt;</span> <span class="hljs-title function_">setMessage</span>(<span class="hljs-string">&#x27;Request failed&#x27;</span>))
+  }, [])
+  <span class="hljs-keyword">return</span> <span class="language-xml"><span class="hljs-tag">&lt;<span class="hljs-name">p</span>&gt;</span>{message}<span class="hljs-tag">&lt;/<span class="hljs-name">p</span>&gt;</span></span>
+}
+
+<span class="hljs-title function_">createRoot</span>(<span class="hljs-variable language_">document</span>.<span class="hljs-title function_">querySelector</span>(<span class="hljs-string">&#x27;main&#x27;</span>)!).<span class="hljs-title function_">render</span>(<span class="language-xml"><span class="hljs-tag">&lt;<span class="hljs-name">Catalog</span> /&gt;</span></span>)</code></pre></div><p>See the <a href="#typed-directory">complete typed directory</a> for runtime
+validation of a users response.</p>
+<h3 id="native-fetch"><a href="#native-fetch">Native Fetch</a></h3><div class="sample"><div class="cap">ts<button type="button">Copy</button></div><pre><code><span class="hljs-comment">// fetch/main.ts</span>
+<span class="hljs-keyword">import</span> <span class="hljs-keyword">type</span> { <span class="hljs-title class_">CriticalRequestInit</span> } <span class="hljs-keyword">from</span> <span class="hljs-string">&#x27;@harishmahamure/better-csr/fetch&#x27;</span>
+
+<span class="hljs-keyword">type</span> <span class="hljs-title class_">Product</span> = { <span class="hljs-attr">name</span>: <span class="hljs-built_in">string</span> }
+<span class="hljs-keyword">const</span> products = <span class="hljs-title function_">fetch</span>(<span class="hljs-string">&#x27;/api/products.json&#x27;</span>, {
+  <span class="hljs-attr">critical</span>: <span class="hljs-literal">true</span>,
+  <span class="hljs-attr">credentials</span>: <span class="hljs-string">&#x27;omit&#x27;</span>,
+  <span class="hljs-attr">redirect</span>: <span class="hljs-string">&#x27;error&#x27;</span>,
+} <span class="hljs-keyword">satisfies</span> <span class="hljs-title class_">CriticalRequestInit</span>)
+
+<span class="hljs-keyword">const</span> main = <span class="hljs-variable language_">document</span>.<span class="hljs-title function_">querySelector</span>(<span class="hljs-string">&#x27;main&#x27;</span>)!
+products
+  .<span class="hljs-title function_">then</span>(<span class="hljs-title function_">async</span> (response) =&gt; {
+    <span class="hljs-keyword">if</span> (!response.<span class="hljs-property">ok</span>) <span class="hljs-keyword">throw</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">Error</span>(<span class="hljs-string">&#x27;Request failed&#x27;</span>)
+    <span class="hljs-keyword">const</span> <span class="hljs-attr">rows</span>: <span class="hljs-title class_">Product</span>[] = <span class="hljs-keyword">await</span> response.<span class="hljs-title function_">json</span>()
+    main.<span class="hljs-property">textContent</span> = rows.<span class="hljs-title function_">map</span>(<span class="hljs-function">(<span class="hljs-params">p</span>) =&gt;</span> p.<span class="hljs-property">name</span>).<span class="hljs-title function_">join</span>(<span class="hljs-string">&#x27;, &#x27;</span>)
+  })
+  .<span class="hljs-title function_">catch</span>(<span class="hljs-function">() =&gt;</span> {
+    main.<span class="hljs-property">textContent</span> = <span class="hljs-string">&#x27;Request failed&#x27;</span>
+  })</code></pre></div><h3 id="tanstack-query-with-fetchquery"><a href="#tanstack-query-with-fetchquery">TanStack Query with fetchQuery</a></h3><div class="sample"><div class="cap">ts<button type="button">Copy</button></div><pre><code><span class="hljs-comment">// query/main.ts</span>
+<span class="hljs-keyword">import</span> <span class="hljs-keyword">type</span> {} <span class="hljs-keyword">from</span> <span class="hljs-string">&#x27;@harishmahamure/better-csr/fetch&#x27;</span>
+<span class="hljs-keyword">import</span> { <span class="hljs-title class_">QueryClient</span> } <span class="hljs-keyword">from</span> <span class="hljs-string">&#x27;@tanstack/react-query&#x27;</span>
+
+<span class="hljs-keyword">type</span> <span class="hljs-title class_">Product</span> = { <span class="hljs-attr">name</span>: <span class="hljs-built_in">string</span> }
+<span class="hljs-keyword">const</span> client = <span class="hljs-keyword">new</span> <span class="hljs-title class_">QueryClient</span>()
+<span class="hljs-keyword">const</span> products = client.<span class="hljs-property">fetchQuery</span>&lt;<span class="hljs-title class_">Product</span>[]&gt;({
+  <span class="hljs-attr">queryKey</span>: [<span class="hljs-string">&#x27;products&#x27;</span>],
+  <span class="hljs-attr">queryFn</span>: <span class="hljs-function">() =&gt;</span>
+    <span class="hljs-title function_">fetch</span>(<span class="hljs-string">&#x27;/api/products.json&#x27;</span>, { <span class="hljs-attr">critical</span>: <span class="hljs-literal">true</span>, <span class="hljs-attr">credentials</span>: <span class="hljs-string">&#x27;omit&#x27;</span>, <span class="hljs-attr">redirect</span>: <span class="hljs-string">&#x27;error&#x27;</span> }).<span class="hljs-title function_">then</span>(
+      <span class="hljs-function">(<span class="hljs-params">response</span>) =&gt;</span> response.<span class="hljs-title function_">json</span>(),
+    ),
+})
+<span class="hljs-keyword">const</span> main = <span class="hljs-variable language_">document</span>.<span class="hljs-title function_">querySelector</span>(<span class="hljs-string">&#x27;main&#x27;</span>)!
+products
+  .<span class="hljs-title function_">then</span>(<span class="hljs-function">(<span class="hljs-params">rows</span>) =&gt;</span> {
+    main.<span class="hljs-property">textContent</span> = rows.<span class="hljs-title function_">map</span>(<span class="hljs-function">(<span class="hljs-params">p</span>) =&gt;</span> p.<span class="hljs-property">name</span>).<span class="hljs-title function_">join</span>(<span class="hljs-string">&#x27;, &#x27;</span>)
+  })
+  .<span class="hljs-title function_">catch</span>(<span class="hljs-function">() =&gt;</span> {
+    main.<span class="hljs-property">textContent</span> = <span class="hljs-string">&#x27;Request failed&#x27;</span>
+  })</code></pre></div><h3 id="axios-get"><a href="#axios-get">Axios GET</a></h3><p>Install <code>axios@1.18.1</code>. Keep the anonymous Fetch adapter settings exactly
+as shown. The Axios type import is separate so Fetch users need no Axios dependency.</p>
+<div class="sample"><div class="cap">ts<button type="button">Copy</button></div><pre><code><span class="hljs-comment">// axios/main.ts</span>
+<span class="hljs-keyword">import</span> <span class="hljs-keyword">type</span> {} <span class="hljs-keyword">from</span> <span class="hljs-string">&#x27;@harishmahamure/better-csr/axios&#x27;</span>
+<span class="hljs-keyword">import</span> axios <span class="hljs-keyword">from</span> <span class="hljs-string">&#x27;axios&#x27;</span>
+
+<span class="hljs-keyword">type</span> <span class="hljs-title class_">Product</span> = { <span class="hljs-attr">name</span>: <span class="hljs-built_in">string</span> }
+<span class="hljs-keyword">const</span> products = axios.<span class="hljs-property">get</span>&lt;<span class="hljs-title class_">Product</span>[]&gt;(<span class="hljs-string">&#x27;/api/products.json&#x27;</span>, {
+  <span class="hljs-attr">critical</span>: <span class="hljs-literal">true</span>,
+  <span class="hljs-attr">adapter</span>: <span class="hljs-string">&#x27;fetch&#x27;</span>,
+  <span class="hljs-attr">withCredentials</span>: <span class="hljs-literal">false</span>,
+  <span class="hljs-attr">withXSRFToken</span>: <span class="hljs-literal">false</span>,
+  <span class="hljs-attr">fetchOptions</span>: { <span class="hljs-attr">redirect</span>: <span class="hljs-string">&#x27;error&#x27;</span> },
+})
+<span class="hljs-keyword">const</span> main = <span class="hljs-variable language_">document</span>.<span class="hljs-title function_">querySelector</span>(<span class="hljs-string">&#x27;main&#x27;</span>)!
+products
+  .<span class="hljs-title function_">then</span>(<span class="hljs-function">(<span class="hljs-params">{ data }</span>) =&gt;</span> {
+    main.<span class="hljs-property">textContent</span> = data.<span class="hljs-title function_">map</span>(<span class="hljs-function">(<span class="hljs-params">p</span>) =&gt;</span> p.<span class="hljs-property">name</span>).<span class="hljs-title function_">join</span>(<span class="hljs-string">&#x27;, &#x27;</span>)
+  })
+  .<span class="hljs-title function_">catch</span>(<span class="hljs-function">() =&gt;</span> {
+    main.<span class="hljs-property">textContent</span> = <span class="hljs-string">&#x27;Request failed&#x27;</span>
+  })</code></pre></div><p>Axios loads a small client module before it can issue the early GET.
+If your application reaches the call first, the original Axios request runs once.</p>
+<h3 id="shared-axios-client"><a href="#shared-axios-client">Shared Axios client</a></h3><p>Use the same Axios adapter and budget as above. Enable
+<code>allowImportingTsExtensions</code> and <code>noEmit</code> for the explicit <code>.ts</code> import.
+Keep the shared client free of interceptors, credentials and user-specific defaults.</p>
+<div class="sample"><div class="cap">ts<button type="button">Copy</button></div><pre><code><span class="hljs-comment">// configured/client.ts</span>
+<span class="hljs-keyword">import</span> axios <span class="hljs-keyword">from</span> <span class="hljs-string">&#x27;axios&#x27;</span>
+<span class="hljs-keyword">export</span> <span class="hljs-keyword">default</span> axios.<span class="hljs-title function_">create</span>({
+  <span class="hljs-attr">adapter</span>: <span class="hljs-string">&#x27;fetch&#x27;</span>,
+  <span class="hljs-attr">withCredentials</span>: <span class="hljs-literal">false</span>,
+  <span class="hljs-attr">withXSRFToken</span>: <span class="hljs-literal">false</span>,
+  <span class="hljs-attr">fetchOptions</span>: { <span class="hljs-attr">redirect</span>: <span class="hljs-string">&#x27;error&#x27;</span> },
+})</code></pre></div><div class="sample"><div class="cap">ts<button type="button">Copy</button></div><pre><code><span class="hljs-comment">// configured/main.ts</span>
+<span class="hljs-keyword">import</span> <span class="hljs-keyword">type</span> {} <span class="hljs-keyword">from</span> <span class="hljs-string">&#x27;@harishmahamure/better-csr/axios&#x27;</span>
+<span class="hljs-keyword">import</span> client <span class="hljs-keyword">from</span> <span class="hljs-string">&#x27;./client.ts&#x27;</span>
+<span class="hljs-keyword">type</span> <span class="hljs-title class_">Product</span> = { <span class="hljs-attr">name</span>: <span class="hljs-built_in">string</span> }
+<span class="hljs-keyword">const</span> products = client.<span class="hljs-property">get</span>&lt;<span class="hljs-title class_">Product</span>[]&gt;(<span class="hljs-string">&#x27;/api/products.json&#x27;</span>, { <span class="hljs-attr">critical</span>: <span class="hljs-literal">true</span> })
+<span class="hljs-keyword">const</span> main = <span class="hljs-variable language_">document</span>.<span class="hljs-title function_">querySelector</span>(<span class="hljs-string">&#x27;main&#x27;</span>)!
+products
+  .<span class="hljs-title function_">then</span>(<span class="hljs-function">(<span class="hljs-params">{ data }</span>) =&gt;</span> {
+    main.<span class="hljs-property">textContent</span> = data.<span class="hljs-title function_">map</span>(<span class="hljs-function">(<span class="hljs-params">p</span>) =&gt;</span> p.<span class="hljs-property">name</span>).<span class="hljs-title function_">join</span>(<span class="hljs-string">&#x27;, &#x27;</span>)
+  })
+  .<span class="hljs-title function_">catch</span>(<span class="hljs-function">() =&gt;</span> {
+    main.<span class="hljs-property">textContent</span> = <span class="hljs-string">&#x27;Request failed&#x27;</span>
+  })</code></pre></div><h3 id="local-service"><a href="#local-service">Local service</a></h3><p>Keep these two files together. Enable <code>allowImportingTsExtensions</code> with
+<code>noEmit</code> in your TypeScript configuration.</p>
+<div class="sample"><div class="cap">ts<button type="button">Copy</button></div><pre><code><span class="hljs-comment">// service/products.ts</span>
+<span class="hljs-keyword">import</span> <span class="hljs-keyword">type</span> {} <span class="hljs-keyword">from</span> <span class="hljs-string">&#x27;@harishmahamure/better-csr/fetch&#x27;</span>
+
+<span class="hljs-keyword">export</span> <span class="hljs-keyword">function</span> <span class="hljs-title function_">loadProducts</span>(<span class="hljs-params"></span>): <span class="hljs-title class_">Promise</span>&lt;<span class="hljs-title class_">Response</span>&gt; {
+  <span class="hljs-keyword">return</span> <span class="hljs-title function_">fetch</span>(<span class="hljs-string">&#x27;/api/products.json&#x27;</span>, { <span class="hljs-attr">critical</span>: <span class="hljs-literal">true</span>, <span class="hljs-attr">credentials</span>: <span class="hljs-string">&#x27;omit&#x27;</span>, <span class="hljs-attr">redirect</span>: <span class="hljs-string">&#x27;error&#x27;</span> })
+}</code></pre></div><div class="sample"><div class="cap">ts<button type="button">Copy</button></div><pre><code><span class="hljs-comment">// service/main.ts</span>
+<span class="hljs-keyword">import</span> { loadProducts } <span class="hljs-keyword">from</span> <span class="hljs-string">&#x27;./products.ts&#x27;</span>
+
+<span class="hljs-keyword">type</span> <span class="hljs-title class_">Product</span> = { <span class="hljs-attr">name</span>: <span class="hljs-built_in">string</span> }
+<span class="hljs-keyword">const</span> products = <span class="hljs-title function_">loadProducts</span>()
+<span class="hljs-keyword">const</span> main = <span class="hljs-variable language_">document</span>.<span class="hljs-title function_">querySelector</span>(<span class="hljs-string">&#x27;main&#x27;</span>)!
+products
+  .<span class="hljs-title function_">then</span>(<span class="hljs-title function_">async</span> (response) =&gt; {
+    <span class="hljs-keyword">if</span> (!response.<span class="hljs-property">ok</span>) <span class="hljs-keyword">throw</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">Error</span>(<span class="hljs-string">&#x27;Request failed&#x27;</span>)
+    <span class="hljs-keyword">const</span> <span class="hljs-attr">rows</span>: <span class="hljs-title class_">Product</span>[] = <span class="hljs-keyword">await</span> response.<span class="hljs-title function_">json</span>()
+    main.<span class="hljs-property">textContent</span> = rows.<span class="hljs-title function_">map</span>(<span class="hljs-function">(<span class="hljs-params">p</span>) =&gt;</span> p.<span class="hljs-property">name</span>).<span class="hljs-title function_">join</span>(<span class="hljs-string">&#x27;, &#x27;</span>)
+  })
+  .<span class="hljs-title function_">catch</span>(<span class="hljs-function">() =&gt;</span> {
+    main.<span class="hljs-property">textContent</span> = <span class="hljs-string">&#x27;Request failed&#x27;</span>
+  })</code></pre></div><h3 id="verify-your-typescript-build"><a href="#verify-your-typescript-build">Verify your TypeScript build</a></h3><p>Run <code>npx tsc --noEmit</code>, then <code>npx vite build</code> and <code>npx vite preview</code>.
+Look for <code>selected</code> in the build log and one initial GET in the Network
+panel. Vite removes type annotations before analysis. Each request still
+has to match a supported runtime pattern.</p>
+<p>The package exports <code>BetterCSROptions</code>, <code>BetterCSRApproval</code>, <code>BetterCSREntry</code>,
+<code>BetterCSRAdapters</code>, <code>BetterCSRMode</code>, <code>BetterCSRRendering</code>, <code>BetterCSRReport</code>
+and <code>BetterCSRDecision</code> from the package root and the <code>/vite</code> entry.</p>
+<h2 id="rendering-options"><a href="#rendering-options">rendering options</a></h2><p>Set <code>rendering</code> inside <code>betterCSR({ ... })</code> in explicit mode.</p>
+<table>
+<thead>
+<tr>
+<th><code>rendering.mode</code></th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>&#39;native&#39;</code></td>
+<td>Keep your HTML and optionally inline CSS.</td>
+</tr>
+<tr>
+<td><code>&#39;loader&#39;</code></td>
+<td>Insert a status message and recovery link before the empty root div.</td>
+</tr>
+<tr>
+<td><code>&#39;skeleton&#39;</code></td>
+<td>Add three decorative bars to the loader. Style them with <code>#aq-loader i</code>.</td>
+</tr>
+<tr>
+<td><code>&#39;static&#39;</code></td>
+<td>Generate a public heading and summary at build time.</td>
+</tr>
+<tr>
+<td><code>&#39;shell&#39;</code></td>
+<td>Add a loading region to the public heading and summary.</td>
+</tr>
+</tbody></table>
+<p>For CSS, use <code>rendering: { mode: &#39;loader&#39;, inlineStyles: true }</code>.
+This inlines one eligible stylesheet in full, up to 5 KiB gzip. Multiple
+stylesheets, external references and unsupported syntax keep CSS external.</p>
+<p>Static and shell rendering require React and React DOM <strong>19.3.1</strong>, a separate
+setup from the React effect example. Provide public plain text up to 512
+characters per field, for example
+<code>rendering: { mode: &#39;static&#39;, public: true, title: &#39;Shop&#39;, summary: &#39;Our catalog&#39; }</code>.</p>
+<h2 id="customize-the-loading-screen"><a href="#customize-the-loading-screen">Customize the loading screen</a></h2><h3 id="style-the-built-in-loader"><a href="#style-the-built-in-loader">Style the built-in loader</a></h3><p>Add <code>rendering: { mode: &#39;loader&#39; }</code> alongside <code>approve</code> in the plugin options.
+Keep an empty <code>&lt;div id=&quot;root&quot;&gt;&lt;/div&gt;</code> in <code>index.html</code>. Better CSR inserts
+the loader immediately before it. Add these rules to a stylesheet linked
+from the document head so they apply before React starts.</p>
+<div class="sample"><div class="cap">css<button type="button">Copy</button></div><pre><code><span class="hljs-selector-id">#aq-loader</span> {
+  <span class="hljs-attribute">display</span>: grid;
+  <span class="hljs-attribute">min-height</span>: <span class="hljs-number">100svh</span>;
+  <span class="hljs-attribute">place-content</span>: center;
+  <span class="hljs-attribute">gap</span>: <span class="hljs-number">1rem</span>;
+  <span class="hljs-attribute">text-align</span>: center;
+  <span class="hljs-attribute">background</span>: <span class="hljs-number">#f4f7ff</span>;
+  <span class="hljs-attribute">color</span>: <span class="hljs-number">#20356b</span>;
+  <span class="hljs-attribute">font</span>: <span class="hljs-number">600</span> <span class="hljs-number">1rem</span> system-ui;
+}</code></pre></div><p>Tell the loader when React has rendered the result. Add this ref to the
+element returned by your component. Here <code>products</code> starts as <code>null</code> and
+becomes an array or <code>&#39;error&#39;</code> when the request finishes.</p>
+<div class="sample"><div class="cap">js<button type="button">Copy</button></div><pre><code><span class="hljs-attr">ref</span>: <span class="hljs-function">(<span class="hljs-params">node</span>) =&gt;</span> {
+  <span class="hljs-keyword">if</span> (node &amp;&amp; products !== <span class="hljs-literal">null</span>) <span class="hljs-variable language_">window</span>.<span class="hljs-title function_">dispatchEvent</span>(<span class="hljs-keyword">new</span> <span class="hljs-title class_">Event</span>(<span class="hljs-string">&#x27;aq:commit&#x27;</span>))
+}</code></pre></div><p>The event removes the loader, including on empty results and errors.
+See the React quick start above for the ref in context.</p>
+<h3 id="use-your-own-text-and-html"><a href="#use-your-own-text-and-html">Use your own text and HTML</a></h3><p>The <a href="#directory-source">React directory</a> uses a custom People welcome
+screen with three animated initials. It respects reduced motion preferences.
+Its HTML lives outside the React mount point. Set
+<code>rendering: { mode: &#39;native&#39;, inlineStyles: true }</code> to deliver the eligible
+welcome styles in HTML, or leave rendering unset for an external stylesheet.</p>
+<p>For a branded message, keep <code>mode: &#39;explicit&#39;</code>.
+Add your own element in <code>index.html</code> outside React&#39;s mount point.</p>
+<div class="sample"><div class="cap">html<button type="button">Copy</button></div><pre><code><span class="hljs-tag">&lt;<span class="hljs-name">aside</span> <span class="hljs-attr">id</span>=<span class="hljs-string">&quot;catalog-loader&quot;</span> <span class="hljs-attr">role</span>=<span class="hljs-string">&quot;status&quot;</span>&gt;</span>
+  <span class="hljs-tag">&lt;<span class="hljs-name">strong</span>&gt;</span>Northwind<span class="hljs-tag">&lt;/<span class="hljs-name">strong</span>&gt;</span>
+  <span class="hljs-tag">&lt;<span class="hljs-name">p</span>&gt;</span>Loading today’s products…<span class="hljs-tag">&lt;/<span class="hljs-name">p</span>&gt;</span>
+<span class="hljs-tag">&lt;/<span class="hljs-name">aside</span>&gt;</span>
+<span class="hljs-tag">&lt;<span class="hljs-name">div</span> <span class="hljs-attr">id</span>=<span class="hljs-string">&quot;root&quot;</span>&gt;</span><span class="hljs-tag">&lt;/<span class="hljs-name">div</span>&gt;</span>
+<span class="hljs-tag">&lt;<span class="hljs-name">main</span>&gt;</span><span class="hljs-tag">&lt;/<span class="hljs-name">main</span>&gt;</span>
+<span class="hljs-tag">&lt;<span class="hljs-name">script</span> <span class="hljs-attr">type</span>=<span class="hljs-string">&quot;module&quot;</span> <span class="hljs-attr">src</span>=<span class="hljs-string">&quot;/main.js&quot;</span>&gt;</span><span class="hljs-tag">&lt;/<span class="hljs-name">script</span>&gt;</span></code></pre></div><p>Use <code>#catalog-loader</code> for your CSS. In the previous ref, replace the event
+dispatch with direct removal because your app owns this element.</p>
+<div class="sample"><div class="cap">js<button type="button">Copy</button></div><pre><code><span class="hljs-attr">ref</span>: <span class="hljs-function">(<span class="hljs-params">node</span>) =&gt;</span> {
+  <span class="hljs-keyword">if</span> (node &amp;&amp; products !== <span class="hljs-literal">null</span>) <span class="hljs-variable language_">document</span>.<span class="hljs-title function_">getElementById</span>(<span class="hljs-string">&#x27;catalog-loader&#x27;</span>)?.<span class="hljs-title function_">remove</span>()
+}</code></pre></div><p>While <code>products === null</code>, skip React&#39;s loading message if
+<code>document.getElementById(&#39;catalog-loader&#39;)</code> exists. The built-in slow-loading
+message and retry link apply only to the built-in loader.</p>
+<h2 id="onreport-and-troubleshooting"><a href="#onreport-and-troubleshooting">onReport and troubleshooting</a></h2><h3 id="preview-the-candidates"><a href="#preview-the-candidates">Preview the candidates</a></h3><p>Before approving anything, use this configuration in <code>vite.config.js</code>.
+Run <code>npx vite build</code>. Analysis reads the code without calling your API or
+changing when the browser fetches data.</p>
+<div class="sample"><div class="cap">js<button type="button">Copy</button></div><pre><code><span class="hljs-keyword">import</span> betterCSR <span class="hljs-keyword">from</span> <span class="hljs-string">&#x27;@harishmahamure/better-csr/vite&#x27;</span>
+
+<span class="hljs-keyword">export</span> <span class="hljs-keyword">default</span> {
+  <span class="hljs-attr">plugins</span>: [
+    <span class="hljs-title function_">betterCSR</span>({
+      <span class="hljs-attr">mode</span>: <span class="hljs-string">&#x27;analyze&#x27;</span>,
+      <span class="hljs-attr">adapters</span>: { <span class="hljs-attr">react</span>: <span class="hljs-literal">true</span> },
+      <span class="hljs-title function_">onReport</span>(<span class="hljs-params">row</span>) {
+        <span class="hljs-keyword">if</span> (row.<span class="hljs-property">startupCandidate</span>) {
+          <span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(row.<span class="hljs-property">entry</span>, row.<span class="hljs-property">line</span>, row.<span class="hljs-property">owner</span>, row.<span class="hljs-property">binding</span>, row.<span class="hljs-property">endpoint</span>)
+        }
+      },
+    }),
+  ],
+}</code></pre></div><p>The <a href="#directory-source">React directory</a> produces this output.</p>
+<div class="sample"><div class="cap">text<button type="button">Copy</button></div><pre><code>main.js 7 react catalog /api/users.json</code></pre></div><p>Here <code>catalog</code> is the JavaScript variable, even though the endpoint returns
+users. Confirm the page needs those users immediately and the data is public.
+Mark the fetch with <code>critical: true</code> and use the explicit configuration
+in step 2. The report exposes the literal flag as <code>row.critical</code>. The normal Vite build log also shows the candidate without an
+<code>onReport</code> callback.</p>
+<h3 id="does-it-check-every-page-and-api"><a href="#does-it-check-every-page-and-api">Does it check every page and API?</a></h3><p>No. The plugin reads source code during a build. It never visits pages,
+records browser traffic or scans a backend for endpoints.</p>
+<table>
+<thead>
+<tr>
+<th>Where the request lives</th>
+<th>What Better CSR can recognize</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Vanilla <code>main.js</code></td>
+<td>A direct <code>const catalog = fetch(...)</code> as the first statement, without imports or an ambiguous fetch binding. Later calls stay in the app.</td>
+</tr>
+<tr>
+<td>React <code>main.js</code></td>
+<td>With <code>adapters.react</code>, the first fetch in a supported component&#39;s mount effect.</td>
+</tr>
+<tr>
+<td>Local service</td>
+<td>A single named import from a sibling JS file, called immediately with no arguments. The exported function must simply return the supported fetch or its JSON decoding chain.</td>
+</tr>
+<tr>
+<td>Axios or TanStack Query</td>
+<td>Specific patterns require the corresponding opt-in adapter. Enabling React alone does not enable these clients.</td>
+</tr>
+<tr>
+<td>Other pages, lazy routes, child components and custom hooks</td>
+<td>No recursive route or component scan. A request inside an imported <code>ProductsPage.jsx</code> is outside the current analysis.</td>
+</tr>
+<tr>
+<td>Multiple APIs on one page</td>
+<td>At most one approved request starts early. The plugin does not rank APIs by latency or select the next call if the first is unsupported.</td>
+</tr>
+</tbody></table>
+<p>Setting <code>route: &#39;/products&#39;</code> limits early fetching to a direct load of
+<code>/products</code>. It does not tell Vite to discover a products page. Navigating
+there with a client-side router does not run the HTML launcher again.</p>
+<h3 id="why-was-my-request-skipped"><a href="#why-was-my-request-skipped">Why was my request skipped?</a></h3><p>Use <code>onReport: (row) =&gt; console.log(row)</code> to see all decisions. Reports
+describe recognized call sites, so an empty report does not mean your app
+has no API calls. <code>startupCandidate</code> describes the source pattern and page
+eligibility. Only <code>decision: &#39;selected&#39;</code> means the build chose the request.</p>
+<table>
+<thead>
+<tr>
+<th>Decision</th>
+<th>What to check</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>analyze-only</code></td>
+<td>Review the candidate and switch to explicit mode if appropriate.</td>
+</tr>
+<tr>
+<td><code>policy-denied</code></td>
+<td>Check the critical marker, entry, route and public-read flag.</td>
+</tr>
+<tr>
+<td><code>http-contract</code></td>
+<td>Use a literal path like <code>/api/products.json</code> with <code>critical: true</code>, <code>credentials: &#39;omit&#39;</code> and <code>redirect: &#39;error&#39;</code>. Dynamic URLs, nested paths and query parameters are unsupported.</td>
+</tr>
+<tr>
+<td><code>not-first-demand</code></td>
+<td>A later or event-driven fetch stays in the application.</td>
+</tr>
+<tr>
+<td><code>unknown-binding-or-import</code> or <code>unknown-service</code></td>
+<td>The plugin could not verify the imports, fetch binding or service implementation.</td>
+</tr>
+<tr>
+<td><code>missing-integration</code></td>
+<td>Check the client adapter, package version and call pattern.</td>
+</tr>
+<tr>
+<td><code>unsupported-document</code></td>
+<td>Use a root-hosted client build and a single module tag matching the approved entry exactly in <code>index.html</code>, without comments or a base tag.</td>
+</tr>
+<tr>
+<td><code>budget</code></td>
+<td>The generated launcher exceeded its size limit.</td>
+</tr>
+</tbody></table>
+<p>The React effect adapter expects the two imports shown in the working
+example, one component function and a <code>createRoot(document.querySelector(&#39;main&#39;))</code>
+mount. The component has one literal initial state, one unconditional
+<code>useEffect(..., [])</code> and a return statement. Additional hooks, wrappers
+or imports can prevent a match. Keep private or user-dependent requests
+in the app even if that means skipping the optimization.</p>
+<h3 id="what-happens-in-the-browser"><a href="#what-happens-in-the-browser">What happens in the browser?</a></h3><ol>
+<li>The build inserts a small script into the HTML and updates the approved
+call site to check for an existing request.</li>
+<li>While parsing the HTML, the browser checks the exact route and starts
+the anonymous GET. The React bundle can download at the same time.</li>
+<li>The mount effect claims the pending or completed promise once. React
+handles success and failure as usual. Later refreshes make fresh requests.</li>
+<li>If the launcher cannot run, the original fetch still works. Early fetching
+is skipped for a query string, hash, hidden or prerendered page, offline
+browser, data saver or controlling service worker. Unclaimed work expires
+after ten seconds. A late mount can therefore issue another request.</li>
+</ol>
+<p>To measure the benefit, compare the same page with <code>mode: &#39;off&#39;</code> and
+<code>mode: &#39;explicit&#39;</code> under the same network and cache settings. Check when the
+API starts and when users can see the data. An earlier loading screen alone
+does not establish that the data arrived sooner.</p>
+<h2 id="directory-source"><a href="#directory-source">Directory source</a></h2><p>The benchmark uses the same People screen in both builds. With Better CSR the HTML includes the welcome screen. The baseline removes that element at build time and React creates the screen after mounting. Both builds remove it when the directory or an error appears.</p>
+<h4 id="index-html"><a href="#index-html">index.html</a></h4><div class="sample"><div class="cap">html<button type="button">Copy</button></div><pre><code><span class="hljs-meta">&lt;!doctype <span class="hljs-keyword">html</span>&gt;</span>
+<span class="hljs-tag">&lt;<span class="hljs-name">html</span> <span class="hljs-attr">lang</span>=<span class="hljs-string">&quot;en&quot;</span>&gt;</span>
+  <span class="hljs-tag">&lt;<span class="hljs-name">head</span>&gt;</span>
+    <span class="hljs-tag">&lt;<span class="hljs-name">meta</span> <span class="hljs-attr">charset</span>=<span class="hljs-string">&quot;utf-8&quot;</span> /&gt;</span>
+    <span class="hljs-tag">&lt;<span class="hljs-name">meta</span> <span class="hljs-attr">name</span>=<span class="hljs-string">&quot;viewport&quot;</span> <span class="hljs-attr">content</span>=<span class="hljs-string">&quot;width=device-width, initial-scale=1&quot;</span> /&gt;</span>
+    <span class="hljs-tag">&lt;<span class="hljs-name">title</span>&gt;</span>People · Better CSR<span class="hljs-tag">&lt;/<span class="hljs-name">title</span>&gt;</span>
+    <span class="hljs-tag">&lt;<span class="hljs-name">link</span> <span class="hljs-attr">rel</span>=<span class="hljs-string">&quot;stylesheet&quot;</span> <span class="hljs-attr">href</span>=<span class="hljs-string">&quot;/critical.css&quot;</span> /&gt;</span>
+    <span class="hljs-tag">&lt;<span class="hljs-name">style</span>&gt;</span><span class="language-css">
+      <span class="hljs-keyword">@keyframes</span> arrive {
+        <span class="hljs-selector-tag">from</span> {
+          <span class="hljs-attribute">transform</span>: <span class="hljs-built_in">translateY</span>(<span class="hljs-number">5px</span>);
+        }
+        <span class="hljs-selector-tag">to</span> {
+          <span class="hljs-attribute">transform</span>: <span class="hljs-built_in">translateY</span>(-<span class="hljs-number">5px</span>);
+        }
+      }
+    </span><span class="hljs-tag">&lt;/<span class="hljs-name">style</span>&gt;</span>
+  <span class="hljs-tag">&lt;/<span class="hljs-name">head</span>&gt;</span>
+  <span class="hljs-tag">&lt;<span class="hljs-name">body</span>&gt;</span>
+    <span class="hljs-tag">&lt;<span class="hljs-name">aside</span> <span class="hljs-attr">id</span>=<span class="hljs-string">&quot;directory-intro&quot;</span> <span class="hljs-attr">class</span>=<span class="hljs-string">&quot;welcome&quot;</span> <span class="hljs-attr">role</span>=<span class="hljs-string">&quot;status&quot;</span>&gt;</span>
+      <span class="hljs-tag">&lt;<span class="hljs-name">div</span> <span class="hljs-attr">aria-hidden</span>=<span class="hljs-string">&quot;true&quot;</span>&gt;</span><span class="hljs-tag">&lt;<span class="hljs-name">i</span>&gt;</span>AJ<span class="hljs-tag">&lt;/<span class="hljs-name">i</span>&gt;</span><span class="hljs-tag">&lt;<span class="hljs-name">i</span>&gt;</span>MK<span class="hljs-tag">&lt;/<span class="hljs-name">i</span>&gt;</span><span class="hljs-tag">&lt;<span class="hljs-name">i</span>&gt;</span>SL<span class="hljs-tag">&lt;/<span class="hljs-name">i</span>&gt;</span><span class="hljs-tag">&lt;/<span class="hljs-name">div</span>&gt;</span>
+      <span class="hljs-tag">&lt;<span class="hljs-name">span</span>&gt;</span>People<span class="hljs-tag">&lt;/<span class="hljs-name">span</span>&gt;</span>
+      <span class="hljs-tag">&lt;<span class="hljs-name">small</span>&gt;</span>Opening your team directory…<span class="hljs-tag">&lt;/<span class="hljs-name">small</span>&gt;</span>
+    <span class="hljs-tag">&lt;/<span class="hljs-name">aside</span>&gt;</span>
+    <span class="hljs-tag">&lt;<span class="hljs-name">main</span>&gt;</span><span class="hljs-tag">&lt;/<span class="hljs-name">main</span>&gt;</span>
+    <span class="hljs-tag">&lt;<span class="hljs-name">script</span> <span class="hljs-attr">type</span>=<span class="hljs-string">&quot;module&quot;</span> <span class="hljs-attr">src</span>=<span class="hljs-string">&quot;/main.js&quot;</span>&gt;</span><span class="hljs-tag">&lt;/<span class="hljs-name">script</span>&gt;</span>
+  <span class="hljs-tag">&lt;/<span class="hljs-name">body</span>&gt;</span>
+<span class="hljs-tag">&lt;/<span class="hljs-name">html</span>&gt;</span>
+
+</code></pre></div><h4 id="main-js"><a href="#main-js">main.js</a></h4><div class="sample"><div class="cap">js<button type="button">Copy</button></div><pre><code><span class="hljs-keyword">import</span> { createElement, useEffect, useState } <span class="hljs-keyword">from</span> <span class="hljs-string">&#x27;react&#x27;</span>
+<span class="hljs-keyword">import</span> { createRoot } <span class="hljs-keyword">from</span> <span class="hljs-string">&#x27;react-dom/client&#x27;</span>
+
+<span class="hljs-keyword">function</span> <span class="hljs-title function_">Directory</span>(<span class="hljs-params"></span>) {
+  <span class="hljs-keyword">const</span> [users, setUsers] = <span class="hljs-title function_">useState</span>(<span class="hljs-literal">null</span>)
+  <span class="hljs-title function_">useEffect</span>(<span class="hljs-function">() =&gt;</span> {
+    <span class="hljs-keyword">const</span> catalog = <span class="hljs-title function_">fetch</span>(<span class="hljs-string">&#x27;/api/users.json&#x27;</span>, {
+      <span class="hljs-attr">critical</span>: <span class="hljs-literal">true</span>,
+      <span class="hljs-attr">credentials</span>: <span class="hljs-string">&#x27;omit&#x27;</span>,
+      <span class="hljs-attr">redirect</span>: <span class="hljs-string">&#x27;error&#x27;</span>,
+    })
+    catalog
+      .<span class="hljs-title function_">then</span>(<span class="hljs-function">(<span class="hljs-params">response</span>) =&gt;</span> {
+        <span class="hljs-keyword">if</span> (!response.<span class="hljs-property">ok</span>) <span class="hljs-keyword">throw</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">Error</span>(<span class="hljs-string">&#x27;Directory unavailable&#x27;</span>)
+        <span class="hljs-keyword">return</span> response.<span class="hljs-title function_">json</span>()
+      })
+      .<span class="hljs-title function_">then</span>(setUsers)
+      .<span class="hljs-title function_">catch</span>(<span class="hljs-function">() =&gt;</span> <span class="hljs-title function_">setUsers</span>(<span class="hljs-string">&#x27;error&#x27;</span>))
+  }, [])
+
+  <span class="hljs-keyword">return</span> <span class="hljs-title function_">createElement</span>(
+    <span class="hljs-string">&#x27;div&#x27;</span>,
+    {
+      <span class="hljs-attr">ref</span>: <span class="hljs-function">(<span class="hljs-params">node</span>) =&gt;</span> {
+        <span class="hljs-keyword">if</span> (node &amp;&amp; users !== <span class="hljs-literal">null</span>) <span class="hljs-variable language_">document</span>.<span class="hljs-title function_">getElementById</span>(<span class="hljs-string">&#x27;directory-intro&#x27;</span>)?.<span class="hljs-title function_">remove</span>()
+      },
+    },
+    users === <span class="hljs-literal">null</span>
+      ? <span class="hljs-variable language_">document</span>.<span class="hljs-title function_">getElementById</span>(<span class="hljs-string">&#x27;directory-intro&#x27;</span>)
+        ? <span class="hljs-literal">null</span>
+        : <span class="hljs-title function_">createElement</span>(
+            <span class="hljs-string">&#x27;aside&#x27;</span>,
+            { <span class="hljs-attr">className</span>: <span class="hljs-string">&#x27;welcome&#x27;</span>, <span class="hljs-attr">role</span>: <span class="hljs-string">&#x27;status&#x27;</span> },
+            <span class="hljs-title function_">createElement</span>(
+              <span class="hljs-string">&#x27;div&#x27;</span>,
+              { <span class="hljs-string">&#x27;aria-hidden&#x27;</span>: <span class="hljs-literal">true</span> },
+              ...[<span class="hljs-string">&#x27;AJ&#x27;</span>, <span class="hljs-string">&#x27;MK&#x27;</span>, <span class="hljs-string">&#x27;SL&#x27;</span>].<span class="hljs-title function_">map</span>(<span class="hljs-function">(<span class="hljs-params">label</span>) =&gt;</span> <span class="hljs-title function_">createElement</span>(<span class="hljs-string">&#x27;i&#x27;</span>, <span class="hljs-literal">null</span>, label)),
+            ),
+            <span class="hljs-title function_">createElement</span>(<span class="hljs-string">&#x27;span&#x27;</span>, <span class="hljs-literal">null</span>, <span class="hljs-string">&#x27;People&#x27;</span>),
+            <span class="hljs-title function_">createElement</span>(<span class="hljs-string">&#x27;small&#x27;</span>, <span class="hljs-literal">null</span>, <span class="hljs-string">&#x27;Opening your team directory…&#x27;</span>),
+          )
+      : users === <span class="hljs-string">&#x27;error&#x27;</span>
+        ? <span class="hljs-title function_">createElement</span>(<span class="hljs-string">&#x27;p&#x27;</span>, { <span class="hljs-attr">role</span>: <span class="hljs-string">&#x27;alert&#x27;</span> }, <span class="hljs-string">&#x27;Unable to load users. Please reload the page.&#x27;</span>)
+        : <span class="hljs-title function_">createElement</span>(
+            <span class="hljs-string">&#x27;div&#x27;</span>,
+            <span class="hljs-literal">null</span>,
+            <span class="hljs-title function_">createElement</span>(<span class="hljs-string">&#x27;h1&#x27;</span>, <span class="hljs-literal">null</span>, <span class="hljs-string">&#x27;People&#x27;</span>),
+            <span class="hljs-title function_">createElement</span>(<span class="hljs-string">&#x27;p&#x27;</span>, <span class="hljs-literal">null</span>, <span class="hljs-string">&#x27;Team directory&#x27;</span>),
+            <span class="hljs-title function_">createElement</span>(
+              <span class="hljs-string">&#x27;section&#x27;</span>,
+              <span class="hljs-literal">null</span>,
+              users.<span class="hljs-title function_">map</span>(<span class="hljs-function">(<span class="hljs-params">{ id, name, city, email }</span>) =&gt;</span>
+                <span class="hljs-title function_">createElement</span>(
+                  <span class="hljs-string">&#x27;a&#x27;</span>,
+                  { <span class="hljs-attr">key</span>: id, <span class="hljs-attr">href</span>: <span class="hljs-string">&#x27;mailto:&#x27;</span> + email, <span class="hljs-attr">title</span>: email },
+                  <span class="hljs-title function_">createElement</span>(
+                    <span class="hljs-string">&#x27;b&#x27;</span>,
+                    <span class="hljs-literal">null</span>,
+                    name
+                      .<span class="hljs-title function_">split</span>(<span class="hljs-string">&#x27; &#x27;</span>)
+                      .<span class="hljs-title function_">map</span>(<span class="hljs-function">(<span class="hljs-params">part</span>) =&gt;</span> part[<span class="hljs-number">0</span>])
+                      .<span class="hljs-title function_">join</span>(<span class="hljs-string">&#x27;&#x27;</span>),
+                  ),
+                  <span class="hljs-title function_">createElement</span>(
+                    <span class="hljs-string">&#x27;div&#x27;</span>,
+                    <span class="hljs-literal">null</span>,
+                    <span class="hljs-title function_">createElement</span>(<span class="hljs-string">&#x27;strong&#x27;</span>, <span class="hljs-literal">null</span>, name),
+                    <span class="hljs-title function_">createElement</span>(<span class="hljs-string">&#x27;small&#x27;</span>, <span class="hljs-literal">null</span>, city),
+                  ),
+                ),
+              ),
+            ),
+          ),
+  )
+}
+<span class="hljs-title function_">createRoot</span>(<span class="hljs-variable language_">document</span>.<span class="hljs-title function_">querySelector</span>(<span class="hljs-string">&#x27;main&#x27;</span>)).<span class="hljs-title function_">render</span>(<span class="hljs-title function_">createElement</span>(<span class="hljs-title class_">Directory</span>))
+
+</code></pre></div><h4 id="vite-config-js"><a href="#vite-config-js">vite.config.js</a></h4><div class="sample"><div class="cap">js<button type="button">Copy</button></div><pre><code><span class="hljs-keyword">import</span> betterCSR <span class="hljs-keyword">from</span> <span class="hljs-string">&#x27;@harishmahamure/better-csr/vite&#x27;</span>
+<span class="hljs-keyword">import</span> { serveUsers } <span class="hljs-keyword">from</span> <span class="hljs-string">&#x27;./users.js&#x27;</span>
+
+<span class="hljs-keyword">const</span> liveDirectory = {
+  <span class="hljs-attr">name</span>: <span class="hljs-string">&#x27;demo-directory&#x27;</span>,
+  <span class="hljs-title function_">configurePreviewServer</span>(<span class="hljs-params">server</span>) {
+    server.<span class="hljs-property">middlewares</span>.<span class="hljs-title function_">use</span>(<span class="hljs-function">(<span class="hljs-params">req, res, next</span>) =&gt;</span> {
+      <span class="hljs-keyword">if</span> (req.<span class="hljs-property">method</span> !== <span class="hljs-string">&#x27;GET&#x27;</span> || req.<span class="hljs-property">url</span> !== <span class="hljs-string">&#x27;/api/users.json&#x27;</span>) <span class="hljs-keyword">return</span> <span class="hljs-title function_">next</span>()
+      <span class="hljs-keyword">return</span> <span class="hljs-title function_">serveUsers</span>(res)
+    })
+  },
+}
+
+<span class="hljs-keyword">export</span> <span class="hljs-title function_">default</span> ({ mode }) =&gt; ({
+  <span class="hljs-attr">plugins</span>: [
+    mode === <span class="hljs-string">&#x27;live&#x27;</span> &amp;&amp; liveDirectory,
+    mode === <span class="hljs-string">&#x27;baseline&#x27;</span> &amp;&amp; {
+      <span class="hljs-attr">name</span>: <span class="hljs-string">&#x27;react-only-screen&#x27;</span>,
+      <span class="hljs-title function_">transformIndexHtml</span>(<span class="hljs-params">html</span>) {
+        <span class="hljs-keyword">return</span> html.<span class="hljs-title function_">replace</span>(<span class="hljs-regexp">/&lt;aside id=&quot;directory-intro&quot;[\s\S]*?&lt;\/aside&gt;/</span>, <span class="hljs-string">&#x27;&#x27;</span>)
+      },
+    },
+    mode !== <span class="hljs-string">&#x27;baseline&#x27;</span> &amp;&amp;
+      <span class="hljs-title function_">betterCSR</span>({
+        <span class="hljs-attr">mode</span>: <span class="hljs-string">&#x27;explicit&#x27;</span>,
+        <span class="hljs-attr">strict</span>: <span class="hljs-literal">true</span>,
+        <span class="hljs-attr">adapters</span>: { <span class="hljs-attr">react</span>: <span class="hljs-literal">true</span> },
+        <span class="hljs-attr">approve</span>: {
+          <span class="hljs-attr">entry</span>: <span class="hljs-string">&#x27;main.js&#x27;</span>,
+          <span class="hljs-attr">route</span>: <span class="hljs-string">&#x27;/&#x27;</span>,
+          <span class="hljs-attr">publicRead</span>: <span class="hljs-literal">true</span>,
+        },
+        <span class="hljs-attr">rendering</span>: { <span class="hljs-attr">mode</span>: <span class="hljs-string">&#x27;native&#x27;</span>, <span class="hljs-attr">inlineStyles</span>: <span class="hljs-literal">true</span> },
+      }),
+  ],
+})
+
+</code></pre></div><h4 id="critical-css"><a href="#critical-css">critical.css</a></h4><div class="sample"><div class="cap">css<button type="button">Copy</button></div><pre><code><span class="hljs-selector-tag">body</span> {
+  <span class="hljs-attribute">margin</span>: <span class="hljs-number">0</span>;
+  <span class="hljs-attribute">background</span>: <span class="hljs-number">#f6f7fc</span>;
+  <span class="hljs-attribute">color</span>: <span class="hljs-number">#16213a</span>;
+  <span class="hljs-attribute">font</span>:
+    <span class="hljs-number">16px</span> Arial,
+    sans-serif;
+}
+<span class="hljs-selector-tag">h1</span>,
+<span class="hljs-selector-tag">p</span> {
+  <span class="hljs-attribute">display</span>: inline;
+  <span class="hljs-attribute">font-size</span>: <span class="hljs-number">18px</span>;
+}
+<span class="hljs-selector-tag">p</span> {
+  <span class="hljs-attribute">margin-left</span>: <span class="hljs-number">12px</span>;
+  <span class="hljs-attribute">color</span>: <span class="hljs-number">#596683</span>;
+}
+<span class="hljs-selector-tag">section</span> {
+  <span class="hljs-attribute">display</span>: grid;
+  <span class="hljs-attribute">grid-template-columns</span>: <span class="hljs-built_in">repeat</span>(auto-fit, <span class="hljs-built_in">minmax</span>(<span class="hljs-built_in">min</span>(<span class="hljs-number">100%</span>, <span class="hljs-number">260px</span>), <span class="hljs-number">1</span>fr));
+  <span class="hljs-attribute">overflow</span>: auto;
+}
+<span class="hljs-selector-tag">a</span> {
+  <span class="hljs-attribute">display</span>: flex;
+  <span class="hljs-attribute">align-items</span>: center;
+  <span class="hljs-attribute">gap</span>: <span class="hljs-number">10px</span>;
+  <span class="hljs-attribute">background</span>: white;
+  <span class="hljs-attribute">border-radius</span>: <span class="hljs-number">8px</span>;
+  <span class="hljs-attribute">color</span>: inherit;
+  <span class="hljs-attribute">text-decoration</span>: none;
+}
+<span class="hljs-selector-tag">a</span><span class="hljs-selector-pseudo">:hover</span> {
+  <span class="hljs-attribute">background</span>: <span class="hljs-number">#dcf6f2</span>;
+}
+<span class="hljs-selector-tag">b</span> {
+  <span class="hljs-attribute">background</span>: <span class="hljs-number">#d9eeff</span>;
+  <span class="hljs-attribute">color</span>: <span class="hljs-number">#174398</span>;
+  <span class="hljs-attribute">padding</span>: <span class="hljs-number">8px</span>;
+  <span class="hljs-attribute">border-radius</span>: <span class="hljs-number">50%</span>;
+  <span class="hljs-attribute">font-size</span>: <span class="hljs-number">13px</span>;
+}
+<span class="hljs-selector-tag">a</span><span class="hljs-selector-pseudo">:nth-child</span>(<span class="hljs-number">3</span>n) <span class="hljs-selector-tag">b</span> {
+  <span class="hljs-attribute">background</span>: <span class="hljs-number">#ffebd3</span>;
+  <span class="hljs-attribute">color</span>: <span class="hljs-number">#924413</span>;
+}
+<span class="hljs-selector-tag">a</span><span class="hljs-selector-pseudo">:nth-child</span>(even) <span class="hljs-selector-tag">b</span> {
+  <span class="hljs-attribute">background</span>: <span class="hljs-number">#dfdafc</span>;
+  <span class="hljs-attribute">color</span>: <span class="hljs-number">#533094</span>;
+}
+small {
+  <span class="hljs-attribute">display</span>: block;
+  <span class="hljs-attribute">color</span>: <span class="hljs-number">#536482</span>;
+  <span class="hljs-attribute">margin-top</span>: <span class="hljs-number">2px</span>;
+}
+
+<span class="hljs-selector-tag">main</span> {
+  <span class="hljs-attribute">padding</span>: <span class="hljs-number">22px</span>;
+}
+<span class="hljs-selector-tag">h1</span> {
+  <span class="hljs-attribute">font-size</span>: <span class="hljs-number">26px</span>;
+}
+<span class="hljs-selector-tag">p</span> {
+  <span class="hljs-attribute">font-size</span>: <span class="hljs-number">18px</span>;
+}
+<span class="hljs-selector-tag">section</span> {
+  <span class="hljs-attribute">gap</span>: <span class="hljs-number">9px</span>;
+  <span class="hljs-attribute">margin-top</span>: <span class="hljs-number">18px</span>;
+}
+<span class="hljs-selector-tag">a</span> {
+  <span class="hljs-attribute">padding</span>: <span class="hljs-number">9px</span> <span class="hljs-number">10px</span>;
+  <span class="hljs-attribute">font-size</span>: <span class="hljs-number">16px</span>;
+}
+
+<span class="hljs-selector-class">.welcome</span> {
+  <span class="hljs-attribute">position</span>: fixed;
+  <span class="hljs-attribute">inset</span>: <span class="hljs-number">0</span>;
+  <span class="hljs-attribute">display</span>: grid;
+  <span class="hljs-attribute">place-content</span>: center;
+  <span class="hljs-attribute">text-align</span>: center;
+  <span class="hljs-attribute">color</span>: <span class="hljs-number">#142c36</span>;
+  <span class="hljs-attribute">background</span>: <span class="hljs-built_in">radial-gradient</span>(ellipse at <span class="hljs-number">50%</span> <span class="hljs-number">20%</span>, <span class="hljs-number">#ccf6e8</span>, transparent <span class="hljs-number">70%</span>), <span class="hljs-number">#f5faf9</span>;
+}
+<span class="hljs-selector-class">.welcome</span> <span class="hljs-selector-tag">div</span> {
+  <span class="hljs-attribute">display</span>: flex;
+  <span class="hljs-attribute">justify-content</span>: center;
+  <span class="hljs-attribute">padding-bottom</span>: <span class="hljs-number">23px</span>;
+}
+<span class="hljs-selector-class">.welcome</span> <span class="hljs-selector-tag">i</span> {
+  <span class="hljs-attribute">display</span>: grid;
+  <span class="hljs-attribute">place-items</span>: center;
+  <span class="hljs-attribute">width</span>: <span class="hljs-number">70px</span>;
+  <span class="hljs-attribute">height</span>: <span class="hljs-number">70px</span>;
+  <span class="hljs-attribute">border-radius</span>: <span class="hljs-number">50%</span>;
+  <span class="hljs-attribute">background</span>: <span class="hljs-number">#ffdcac</span>;
+  <span class="hljs-attribute">color</span>: <span class="hljs-number">#8b451a</span>;
+  <span class="hljs-attribute">font</span>:
+    bold <span class="hljs-number">20px</span> Arial,
+    sans-serif;
+  <span class="hljs-attribute">border</span>: <span class="hljs-number">4px</span> solid white;
+}
+<span class="hljs-selector-class">.welcome</span> <span class="hljs-selector-tag">i</span><span class="hljs-selector-pseudo">:nth-child</span>(<span class="hljs-number">2</span>) {
+  <span class="hljs-attribute">z-index</span>: <span class="hljs-number">1</span>;
+  <span class="hljs-attribute">margin</span>: <span class="hljs-number">0</span> -<span class="hljs-number">12px</span>;
+  <span class="hljs-attribute">background</span>: <span class="hljs-number">#173e43</span>;
+  <span class="hljs-attribute">color</span>: <span class="hljs-number">#96f8d9</span>;
+}
+<span class="hljs-selector-class">.welcome</span> <span class="hljs-selector-tag">i</span><span class="hljs-selector-pseudo">:last-child</span> {
+  <span class="hljs-attribute">background</span>: <span class="hljs-number">#d6d1ff</span>;
+  <span class="hljs-attribute">color</span>: <span class="hljs-number">#463693</span>;
+}
+<span class="hljs-selector-class">.welcome</span> <span class="hljs-selector-tag">span</span> {
+  <span class="hljs-attribute">font-weight</span>: <span class="hljs-number">700</span>;
+  <span class="hljs-attribute">font-size</span>: <span class="hljs-number">44px</span>;
+  <span class="hljs-attribute">letter-spacing</span>: -<span class="hljs-number">2px</span>;
+}
+<span class="hljs-selector-class">.welcome</span> small {
+  <span class="hljs-attribute">font-size</span>: <span class="hljs-number">17px</span>;
+  <span class="hljs-attribute">margin-top</span>: <span class="hljs-number">8px</span>;
+  <span class="hljs-attribute">color</span>: <span class="hljs-number">#456065</span>;
+}
+<span class="hljs-keyword">@media</span> (<span class="hljs-attribute">prefers-reduced-motion</span>: no-preference) {
+  <span class="hljs-selector-class">.welcome</span> <span class="hljs-selector-tag">i</span> {
+    <span class="hljs-attribute">animation</span>: arrive <span class="hljs-number">850ms</span> ease-in-out infinite alternate;
+  }
+  <span class="hljs-selector-class">.welcome</span> <span class="hljs-selector-tag">i</span><span class="hljs-selector-pseudo">:nth-child</span>(<span class="hljs-number">2</span>) {
+    <span class="hljs-attribute">animation-delay</span>: -<span class="hljs-number">550ms</span>;
+  }
+  <span class="hljs-selector-class">.welcome</span> <span class="hljs-selector-tag">i</span><span class="hljs-selector-pseudo">:last-child</span> {
+    <span class="hljs-attribute">animation-delay</span>: -<span class="hljs-number">1100ms</span>;
+  }
+}
+
+</code></pre></div><h3 id="typed-directory"><a href="#typed-directory">Typed directory</a></h3><p>This standalone React example uses the same user data. Serve an array of objects with numeric <code>id</code> and string <code>name</code> at <code>/api/users.json</code>. The repository example uses <code>../public</code> for its fixtures and shares <code>../critical.css</code> with the JavaScript version. Use the default public directory in your own Vite project.</p>
+<h4 id="typescript-index-html"><a href="#typescript-index-html">typescript/index.html</a></h4><div class="sample"><div class="cap">html<button type="button">Copy</button></div><pre><code><span class="hljs-meta">&lt;!doctype <span class="hljs-keyword">html</span>&gt;</span>
+<span class="hljs-tag">&lt;<span class="hljs-name">html</span> <span class="hljs-attr">lang</span>=<span class="hljs-string">&quot;en&quot;</span>&gt;</span>
+  <span class="hljs-tag">&lt;<span class="hljs-name">head</span>&gt;</span>
+    <span class="hljs-tag">&lt;<span class="hljs-name">meta</span> <span class="hljs-attr">charset</span>=<span class="hljs-string">&quot;utf-8&quot;</span> /&gt;</span>
+    <span class="hljs-tag">&lt;<span class="hljs-name">meta</span> <span class="hljs-attr">name</span>=<span class="hljs-string">&quot;viewport&quot;</span> <span class="hljs-attr">content</span>=<span class="hljs-string">&quot;width=device-width, initial-scale=1&quot;</span> /&gt;</span>
+    <span class="hljs-tag">&lt;<span class="hljs-name">title</span>&gt;</span>People · Better CSR<span class="hljs-tag">&lt;/<span class="hljs-name">title</span>&gt;</span>
+    <span class="hljs-tag">&lt;<span class="hljs-name">link</span> <span class="hljs-attr">rel</span>=<span class="hljs-string">&quot;stylesheet&quot;</span> <span class="hljs-attr">href</span>=<span class="hljs-string">&quot;../critical.css&quot;</span> /&gt;</span>
+    <span class="hljs-tag">&lt;<span class="hljs-name">style</span>&gt;</span><span class="language-css">
+      <span class="hljs-keyword">@keyframes</span> arrive {
+        <span class="hljs-selector-tag">from</span> {
+          <span class="hljs-attribute">transform</span>: <span class="hljs-built_in">translateY</span>(<span class="hljs-number">5px</span>);
+        }
+        <span class="hljs-selector-tag">to</span> {
+          <span class="hljs-attribute">transform</span>: <span class="hljs-built_in">translateY</span>(-<span class="hljs-number">5px</span>);
+        }
+      }
+    </span><span class="hljs-tag">&lt;/<span class="hljs-name">style</span>&gt;</span>
+  <span class="hljs-tag">&lt;/<span class="hljs-name">head</span>&gt;</span>
+  <span class="hljs-tag">&lt;<span class="hljs-name">body</span>&gt;</span>
+    <span class="hljs-tag">&lt;<span class="hljs-name">aside</span> <span class="hljs-attr">id</span>=<span class="hljs-string">&quot;directory-intro&quot;</span> <span class="hljs-attr">class</span>=<span class="hljs-string">&quot;welcome&quot;</span> <span class="hljs-attr">role</span>=<span class="hljs-string">&quot;status&quot;</span>&gt;</span>
+      <span class="hljs-tag">&lt;<span class="hljs-name">div</span> <span class="hljs-attr">aria-hidden</span>=<span class="hljs-string">&quot;true&quot;</span>&gt;</span><span class="hljs-tag">&lt;<span class="hljs-name">i</span>&gt;</span>AJ<span class="hljs-tag">&lt;/<span class="hljs-name">i</span>&gt;</span><span class="hljs-tag">&lt;<span class="hljs-name">i</span>&gt;</span>MK<span class="hljs-tag">&lt;/<span class="hljs-name">i</span>&gt;</span><span class="hljs-tag">&lt;<span class="hljs-name">i</span>&gt;</span>SL<span class="hljs-tag">&lt;/<span class="hljs-name">i</span>&gt;</span><span class="hljs-tag">&lt;/<span class="hljs-name">div</span>&gt;</span>
+      <span class="hljs-tag">&lt;<span class="hljs-name">span</span>&gt;</span>People<span class="hljs-tag">&lt;/<span class="hljs-name">span</span>&gt;</span>
+      <span class="hljs-tag">&lt;<span class="hljs-name">small</span>&gt;</span>Opening your team directory…<span class="hljs-tag">&lt;/<span class="hljs-name">small</span>&gt;</span>
+    <span class="hljs-tag">&lt;/<span class="hljs-name">aside</span>&gt;</span>
+    <span class="hljs-tag">&lt;<span class="hljs-name">main</span>&gt;</span><span class="hljs-tag">&lt;/<span class="hljs-name">main</span>&gt;</span>
+    <span class="hljs-tag">&lt;<span class="hljs-name">script</span> <span class="hljs-attr">type</span>=<span class="hljs-string">&quot;module&quot;</span> <span class="hljs-attr">src</span>=<span class="hljs-string">&quot;/main.tsx&quot;</span>&gt;</span><span class="hljs-tag">&lt;/<span class="hljs-name">script</span>&gt;</span>
+  <span class="hljs-tag">&lt;/<span class="hljs-name">body</span>&gt;</span>
+<span class="hljs-tag">&lt;/<span class="hljs-name">html</span>&gt;</span>
+
+</code></pre></div><h4 id="typescript-main-tsx"><a href="#typescript-main-tsx">typescript/main.tsx</a></h4><div class="sample"><div class="cap">tsx<button type="button">Copy</button></div><pre><code><span class="hljs-keyword">import</span> <span class="hljs-keyword">type</span> {} <span class="hljs-keyword">from</span> <span class="hljs-string">&#x27;@harishmahamure/better-csr/fetch&#x27;</span>
+<span class="hljs-keyword">import</span> { useEffect, useState } <span class="hljs-keyword">from</span> <span class="hljs-string">&#x27;react&#x27;</span>
+<span class="hljs-keyword">import</span> { createRoot } <span class="hljs-keyword">from</span> <span class="hljs-string">&#x27;react-dom/client&#x27;</span>
+
+<span class="hljs-keyword">interface</span> <span class="hljs-title class_">User</span> {
+  <span class="hljs-attr">id</span>: <span class="hljs-built_in">number</span>
+  <span class="hljs-attr">name</span>: <span class="hljs-built_in">string</span>
+}
+
+<span class="hljs-keyword">function</span> <span class="hljs-title function_">Directory</span>(<span class="hljs-params"></span>) {
+  <span class="hljs-keyword">const</span> [users, setUsers] = useState&lt;<span class="hljs-title class_">User</span>[] | <span class="hljs-literal">null</span> | <span class="hljs-string">&#x27;error&#x27;</span>&gt;(<span class="hljs-literal">null</span>)
+  <span class="hljs-title function_">useEffect</span>(<span class="hljs-function">() =&gt;</span> {
+    <span class="hljs-keyword">const</span> directory = <span class="hljs-title function_">fetch</span>(<span class="hljs-string">&#x27;/api/users.json&#x27;</span>, {
+      <span class="hljs-attr">critical</span>: <span class="hljs-literal">true</span>,
+      <span class="hljs-attr">credentials</span>: <span class="hljs-string">&#x27;omit&#x27;</span>,
+      <span class="hljs-attr">redirect</span>: <span class="hljs-string">&#x27;error&#x27;</span>,
+    })
+    directory
+      .<span class="hljs-title function_">then</span>(<span class="hljs-title function_">async</span> (response) =&gt; {
+        <span class="hljs-keyword">if</span> (!response.<span class="hljs-property">ok</span>) <span class="hljs-keyword">throw</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">Error</span>(<span class="hljs-string">&#x27;Directory unavailable&#x27;</span>)
+        <span class="hljs-keyword">const</span> <span class="hljs-attr">data</span>: <span class="hljs-built_in">unknown</span> = <span class="hljs-keyword">await</span> response.<span class="hljs-title function_">json</span>()
+        <span class="hljs-keyword">if</span> (
+          !<span class="hljs-title class_">Array</span>.<span class="hljs-title function_">isArray</span>(data) ||
+          !data.<span class="hljs-title function_">every</span>(<span class="hljs-function">(<span class="hljs-params">item</span>) =&gt;</span> <span class="hljs-keyword">typeof</span> item?.<span class="hljs-property">name</span> === <span class="hljs-string">&#x27;string&#x27;</span> &amp;&amp; <span class="hljs-keyword">typeof</span> item.<span class="hljs-property">id</span> === <span class="hljs-string">&#x27;number&#x27;</span>)
+        )
+          <span class="hljs-keyword">throw</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">Error</span>(<span class="hljs-string">&#x27;Invalid directory&#x27;</span>)
+        <span class="hljs-title function_">setUsers</span>(data)
+      })
+      .<span class="hljs-title function_">catch</span>(<span class="hljs-function">() =&gt;</span> <span class="hljs-title function_">setUsers</span>(<span class="hljs-string">&#x27;error&#x27;</span>))
+  }, [])
+  <span class="hljs-keyword">return</span> (
+    <span class="language-xml"><span class="hljs-tag">&lt;<span class="hljs-name">section</span>
+      <span class="hljs-attr">ref</span>=<span class="hljs-string">{(node)</span> =&gt;</span> {
+        if (node &amp;&amp; users !== null) document.getElementById(&#x27;directory-intro&#x27;)?.remove()
+      }}
+    &gt;
+      {users === null
+        ? null
+        : users === &#x27;error&#x27;
+          ? &#x27;Directory unavailable&#x27;
+          : users.map((user) =&gt; <span class="hljs-tag">&lt;<span class="hljs-name">p</span> <span class="hljs-attr">key</span>=<span class="hljs-string">{user.id}</span>&gt;</span>{user.name}<span class="hljs-tag">&lt;/<span class="hljs-name">p</span>&gt;</span>)}
+    <span class="hljs-tag">&lt;/<span class="hljs-name">section</span>&gt;</span></span>
+  )
+}
+
+<span class="hljs-title function_">createRoot</span>(<span class="hljs-variable language_">document</span>.<span class="hljs-title function_">querySelector</span>(<span class="hljs-string">&#x27;main&#x27;</span>)!).<span class="hljs-title function_">render</span>(<span class="language-xml"><span class="hljs-tag">&lt;<span class="hljs-name">Directory</span> /&gt;</span></span>)
+
+</code></pre></div><h4 id="typescript-vite-config-ts"><a href="#typescript-vite-config-ts">typescript/vite.config.ts</a></h4><div class="sample"><div class="cap">ts<button type="button">Copy</button></div><pre><code><span class="hljs-keyword">import</span> { defineConfig } <span class="hljs-keyword">from</span> <span class="hljs-string">&#x27;vite&#x27;</span>
+<span class="hljs-keyword">import</span> betterCSR, { <span class="hljs-keyword">type</span> <span class="hljs-title class_">BetterCSROptions</span> } <span class="hljs-keyword">from</span> <span class="hljs-string">&#x27;@harishmahamure/better-csr/vite&#x27;</span>
+
+<span class="hljs-keyword">const</span> options = {
+  <span class="hljs-attr">mode</span>: <span class="hljs-string">&#x27;explicit&#x27;</span>,
+  <span class="hljs-attr">strict</span>: <span class="hljs-literal">true</span>,
+  <span class="hljs-attr">rendering</span>: { <span class="hljs-attr">mode</span>: <span class="hljs-string">&#x27;native&#x27;</span>, <span class="hljs-attr">inlineStyles</span>: <span class="hljs-literal">true</span> },
+  <span class="hljs-attr">adapters</span>: { <span class="hljs-attr">react</span>: <span class="hljs-literal">true</span> },
+  <span class="hljs-attr">approve</span>: { <span class="hljs-attr">entry</span>: <span class="hljs-string">&#x27;main.tsx&#x27;</span>, <span class="hljs-attr">route</span>: <span class="hljs-string">&#x27;/&#x27;</span>, <span class="hljs-attr">publicRead</span>: <span class="hljs-literal">true</span> },
+} <span class="hljs-keyword">satisfies</span> <span class="hljs-title class_">BetterCSROptions</span>
+
+<span class="hljs-keyword">export</span> <span class="hljs-keyword">default</span> <span class="hljs-title function_">defineConfig</span>({ <span class="hljs-attr">publicDir</span>: <span class="hljs-string">&#x27;../public&#x27;</span>, <span class="hljs-attr">plugins</span>: [<span class="hljs-title function_">betterCSR</span>(options)] })
+
+</code></pre></div>
+<footer>Better CSR · MIT · <a href="#top">Back to top ↑</a></footer></main></div></body></html>
