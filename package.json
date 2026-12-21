@@ -1,6 +1,6 @@
 {
   "name": "@harishmahamure/better-csr",
-  "version": "0.0.1-preview.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "exports": {
