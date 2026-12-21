@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Better CSR · React comparison</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 42px 52px;
+        background: #0c162a;
+        color: #f5f7ff;
+        font: 22px Arial;
+      }
+      b {
+        color: #69e8ca;
+        letter-spacing: 3px;
+        font-size: 17px;
+      }
+      h1 {
+        margin: 14px 0;
+        font-size: 44px;
+      }
+      p {
+        color: #b5c4e0;
+        margin: 10px 0 28px;
+      }
+      section {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 24px;
+      }
+      article {
+        background: #1b2942;
+        border-radius: 16px;
+        overflow: hidden;
+      }
+      header,
+      footer {
+        padding: 21px 24px;
+      }
+      footer {
+        min-height: 166px;
+      }
+      header {
+        font-size: 26px;
+        font-weight: bold;
+        color: #ffc287;
+      }
+      article + article header {
+        color: #70e6cc;
+      }
+      iframe {
+        display: block;
+        width: 100%;
+        height: 435px;
+        border: 0;
+        background: #f6f7fc;
+      }
+      footer {
+        font:
+          17px Menlo,
+          monospace;
+        color: #dce6ff;
+        line-height: 1.7;
+      }
+      #result {
+        margin-top: 26px;
+        font-size: 26px;
+        color: #70e6cc;
+      }
+      @media (max-width: 1050px) {
+        section {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <b> BETTER CSR &nbsp; / &nbsp; REACT 19 &nbsp; / &nbsp; LIVE API </b>
+    <h1>Start fetching while React downloads</h1>
+    <p>
+      DummyJSON /users · Live API · Slow 4G · 1.6 Mbps down · 750 kbps up · 150 ms latency · 1,000
+      ms API minimum
+    </p>
+    <section></section>
+    <div id="result">
+      The HTML loader gives immediate feedback while the app and its data load together.
+    </div>
+    <script>
+      for (const label of ['Without Better CSR', 'With Better CSR'])
+        document
+          .querySelector('section')
+          .insertAdjacentHTML(
+            'beforeend',
+            '<article><header>' +
+              label +
+              '<div style="font:18px Arial;color:#dce6ff;margin-top:10px">' +
+              (label.startsWith('Without')
+                ? 'The request waits for React to mount.'
+                : 'The request starts as the browser parses HTML.') +
+              '</div></header><iframe></iframe><footer>Waiting for navigation<br>All times in milliseconds</footer></article>',
+          )
+      function statusFor(frame, stats) {
+        frame.nextSibling.innerHTML =
+          'First paint ' +
+          stats.fcp +
+          ' ms · React mounted ' +
+          stats.commit +
+          ' ms<br>' +
+          'API start ' +
+          stats.request +
+          ' ms · API duration ' +
+          stats.duration +
+          ' ms<br>' +
+          'Users in DOM ' +
+          stats.data +
+          ' ms<br>' +
+          '<strong style="color:#70e6cc">After JS download · ' +
+          stats.afterJS +
+          ' ms</strong>'
+      }
+    </script>
+  </body>
+</html>

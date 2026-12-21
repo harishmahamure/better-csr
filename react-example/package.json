@@ -1,0 +1,20 @@
+{
+  "name": "better-csr-react-example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "preview": "vite preview",
+    "start": "npm run build && npm run preview",
+    "baseline": "vite build --mode baseline && vite preview --mode live",
+    "live": "npm run build && vite preview --mode live"
+  },
+  "dependencies": {
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  },
+  "devDependencies": {
+    "@harishmahamure/better-csr": "file:..",
+    "vite": "8.4.0"
+  }
+}

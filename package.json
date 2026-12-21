@@ -1,0 +1,111 @@
+{
+  "name": "@harishmahamure/better-csr",
+  "version": "0.0.1-preview.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./vite": {
+      "types": "./vite.d.ts",
+      "import": "./vite.js"
+    },
+    ".": {
+      "types": "./vite.d.ts",
+      "import": "./vite.js"
+    }
+  },
+  "scripts": {
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint": "eslint . --max-warnings=0",
+    "lint:fix": "eslint . --fix --max-warnings=0",
+    "check": "npm run format:check && npm run lint",
+    "test": "node --test test/*.test.js",
+    "build": "node node_modules/vite/bin/vite.js build example",
+    "preview": "node node_modules/vite/bin/vite.js preview example",
+    "test:browser": "playwright test",
+    "audit": "node tools/audit.js",
+    "benchmark": "node tools/benchmark.js",
+    "test:render": "node rendering/check.js",
+    "test:clients": "node --experimental-vm-modules clients/check.js",
+    "browser:install": "playwright install chromium firefox webkit",
+    "test:package": "node tools/package.js",
+    "test:all": "npm test && npm run test:render && npm run test:clients && npm run audit && npm run test:package && npm run test:browser",
+    "demo": "npm run live --prefix react-example",
+    "benchmark:build": "node tools/build-benchmark.js",
+    "build:react": "npm run build --prefix react-example",
+    "demo:react": "npm start --prefix react-example",
+    "record": "node tools/record/run.js",
+    "deploy": "node tools/deploy.js",
+    "publish:npm": "node tools/deploy.js --publish-npm",
+    "release:check": "npm test && npm run build:react && npm run audit && npm run test:package",
+    "demo:baseline": "npm run baseline --prefix react-example",
+    "release:patch": "node tools/deploy.js patch",
+    "release:minor": "node tools/deploy.js minor",
+    "release:major": "node tools/deploy.js major"
+  },
+  "devDependencies": {
+    "@eslint/css": "2.0.1",
+    "@eslint/js": "10.0.1",
+    "@eslint/json": "2.1.2",
+    "@eslint/markdown": "9.1.0",
+    "@html-eslint/eslint-plugin": "0.70.0",
+    "@html-eslint/parser": "0.70.0",
+    "eslint": "10.17.0",
+    "eslint-plugin-yml": "3.10.1",
+    "globals": "17.15.0",
+    "playwright": "1.66.0",
+    "prettier": "3.10.3",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.76.0",
+    "vite": "8.4.0"
+  },
+  "description": "Vite plugin that starts an approved public request during HTML parsing and lets React or Fetch reuse it.",
+  "license": "MIT",
+  "files": [
+    "vite.js",
+    "vite.d.ts",
+    "adapters.js",
+    "compiler.js",
+    "runtime.js",
+    "public-view.js",
+    "document.js",
+    "example/main.js",
+    "example/vite.config.js",
+    "example/index.html",
+    "example/public/api/catalog.json",
+    "starter.js",
+    "react-example/main.js",
+    "react-example/index.html",
+    "react-example/critical.css",
+    "react-example/vite.config.js",
+    "react-example/users.js",
+    "react-example/public/api/users.json",
+    "react-example/README.md",
+    "react-example/package.json"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "bin": {
+    "better-csr-example": "./starter.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/harishmahamrue/better-csr.git"
+  },
+  "author": "Harish Mahamure",
+  "homepage": "https://github.com/harishmahamrue/better-csr#readme",
+  "bugs": {
+    "url": "https://github.com/harishmahamrue/better-csr/issues"
+  },
+  "keywords": [
+    "vite",
+    "vite-plugin",
+    "react",
+    "client-side-rendering",
+    "fetch",
+    "performance",
+    "preload"
+  ]
+}

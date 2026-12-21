@@ -1,0 +1,62 @@
+[
+  {
+    "id": 1,
+    "name": "Emily Johnson",
+    "city": "Phoenix",
+    "email": "user1@example.com"
+  },
+  {
+    "id": 2,
+    "name": "Michael Williams",
+    "city": "Houston",
+    "email": "user2@example.com"
+  },
+  {
+    "id": 3,
+    "name": "Sophia Brown",
+    "city": "Washington",
+    "email": "user3@example.com"
+  },
+  {
+    "id": 4,
+    "name": "James Davis",
+    "city": "Seattle",
+    "email": "user4@example.com"
+  },
+  {
+    "id": 5,
+    "name": "Emma Miller",
+    "city": "Jacksonville",
+    "email": "user5@example.com"
+  },
+  {
+    "id": 6,
+    "name": "Olivia Wilson",
+    "city": "Fort Worth",
+    "email": "user6@example.com"
+  },
+  {
+    "id": 7,
+    "name": "Alexander Jones",
+    "city": "Indianapolis",
+    "email": "user7@example.com"
+  },
+  {
+    "id": 8,
+    "name": "Ava Taylor",
+    "city": "Fort Worth",
+    "email": "user8@example.com"
+  },
+  {
+    "id": 9,
+    "name": "Ethan Martinez",
+    "city": "San Antonio",
+    "email": "user9@example.com"
+  },
+  {
+    "id": 10,
+    "name": "Isabella Anderson",
+    "city": "New York",
+    "email": "user10@example.com"
+  }
+]

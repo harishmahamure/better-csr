@@ -1,0 +1,14 @@
+# Dependencies and generated output
+node_modules/
+dist/
+artifacts/
+.pw-browsers/
+playwright-report/
+test-results/
+*.tgz
+
+# Local configuration
+.env*
+*.log
+.DS_Store
+RELEASE.md
