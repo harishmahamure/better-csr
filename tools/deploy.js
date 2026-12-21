@@ -17,14 +17,23 @@ const dryRun = flag === '--dry-run' || process.env.npm_config_dry_run === 'true'
 const publish = !dryRun && (bump || action === '--publish-npm')
 const push = !dryRun && (bump || action === '--push')
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'))
-const remote = pkg.repository.url.replace(/^git\+/, '')
+const remote = 'origin'
+const releaseBranch = 'master'
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm'
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim()
 const run = (cmd, args) => execFileSync(cmd, args, { stdio: 'inherit' })
 
-function cleanMain() {
-  if (git('branch', '--show-current') !== 'main' || git('status', '--porcelain')) {
-    throw new Error('Push requires a clean main branch. Review and commit your changes first.')
+function cleanReleaseBranch() {
+  const branch = git('branch', '--show-current')
+  if (branch !== releaseBranch) {
+    throw new Error(
+      `Release requires ${releaseBranch}. Current branch is ${branch || 'detached HEAD'}.`,
+    )
+  }
+  if (git('status', '--porcelain')) {
+    throw new Error(
+      'Uncommitted changes detected. Review git status and commit your changes first.',
+    )
   }
   return git('rev-parse', '--verify', 'HEAD')
 }
@@ -45,7 +54,7 @@ function nextVersion() {
   }
 }
 
-const commit = push && cleanMain()
+const commit = push && cleanReleaseBranch()
 const version = bump ? nextVersion() : pkg.version
 const tag = version.includes('-') ? 'next' : 'latest'
 const gitTag = 'v' + version
@@ -81,7 +90,7 @@ function verifyTarball() {
 }
 verifyTarball()
 if (push) {
-  if (cleanMain() !== commit) throw new Error('HEAD changed during release checks.')
+  if (cleanReleaseBranch() !== commit) throw new Error('HEAD changed during release checks.')
   if (bump) {
     run(npm, ['whoami', '--registry', pkg.publishConfig.registry])
     run(npm, ['version', version, '--no-git-tag-version', '--ignore-scripts'])
@@ -98,11 +107,17 @@ if (push) {
       'package-lock.json',
       path,
     ])
-    const release = cleanMain()
+    const release = cleanReleaseBranch()
     run('git', ['tag', '-a', gitTag, release, '-m', 'Release ' + gitTag])
-    run('git', ['push', '--atomic', remote, release + ':refs/heads/main', 'refs/tags/' + gitTag])
+    run('git', [
+      'push',
+      '--atomic',
+      remote,
+      release + ':refs/heads/' + releaseBranch,
+      'refs/tags/' + gitTag,
+    ])
   } else {
-    run('git', ['push', remote, commit + ':refs/heads/main'])
+    run('git', ['push', remote, commit + ':refs/heads/' + releaseBranch])
   }
 }
 if (publish) {

@@ -44,7 +44,8 @@ try {
     readme,
     readFileSync(readme, 'utf8').replace(
       /\]\(([^:)]+)\)/g,
-      (_, path) => '](' + repo + (path.endsWith('/') ? '/tree/main/' : '/blob/main/') + path + ')',
+      (_, path) =>
+        '](' + repo + (path.endsWith('/') ? '/tree/master/' : '/blob/master/') + path + ')',
     ),
   )
   // The repository stays private. Only the allowlisted distribution is packable for release.

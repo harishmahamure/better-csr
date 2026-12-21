@@ -92,12 +92,12 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/harishmahamrue/better-csr.git"
+    "url": "git+https://github.com/harishmahamure/better-csr.git"
   },
   "author": "Harish Mahamure",
-  "homepage": "https://github.com/harishmahamrue/better-csr#readme",
+  "homepage": "https://github.com/harishmahamure/better-csr#readme",
   "bugs": {
-    "url": "https://github.com/harishmahamrue/better-csr/issues"
+    "url": "https://github.com/harishmahamure/better-csr/issues"
   },
   "keywords": [
     "vite",
