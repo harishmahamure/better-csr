@@ -1,6 +1,6 @@
 # Better CSR v2 readiness
 
-**PENDING UBUNTU CI** as of 2026-12-23. Target release version is **2.0.0** (`npm run release:major`), accounting for stricter explicit-build rejections, HTML rewriting checks and locale invalidation relative to the published `1.0.0` package. Do not publish until Ubuntu 24.04 CI (`preview.yml` and `release-verification.yml`, including WebKit) finishes green.
+**GO** as of 2026-12-23. Target release version is **2.0.0** (`npm run release:major`), accounting for stricter explicit-build rejections, HTML rewriting checks and locale invalidation relative to the published `1.0.0` package. All local and Ubuntu 24.04 CI gates are green.
 
 ## Reproduction
 
@@ -8,7 +8,10 @@ Use Node 26, Vite 8.4.0 and Playwright 1.66.0. Install from each lockfile with `
 
 Local results on macOS 14.8.4 arm64, Node 26.13.0 include formatting, lint, type checking, 87 unit/integration tests, rendering, adapter parity, five React compiler tests, React build, admission audit, offline consumer package verification (`37,931` bytes) and `npm run release:major -- --dry-run`. Chromium (160.0.8195.19) and Firefox (162.0) each passed all **84** E2E tests.
 
-Local macOS 14 WebKit fails before test execution with `Protocol error (Page.overrideSetting): Unknown setting: PushAPIEnabled` because `playwright@1.66.0` sends `PushAPIEnabled` while its `browsers.json` pins `mac14-arm64` to frozen WebKit `2251`. Ubuntu 24.04 CI installs WebKit `2405` and verifies Chromium, Firefox and WebKit together via `.github/workflows/release-verification.yml`.
+Local macOS 14 WebKit fails before test execution with `Protocol error (Page.overrideSetting): Unknown setting: PushAPIEnabled` because `playwright@1.66.0` sends `PushAPIEnabled` while its `browsers.json` pins `mac14-arm64` to frozen WebKit `2251`. Ubuntu 24.04 CI installs WebKit `2405` and verified Chromium, Firefox and WebKit together on commit `d2311d2`:
+
+- `Package and browser checks` (`preview.yml`, run `51262735113`): `package`, `browser (chromium)`, `browser (firefox)` and `browser (webkit)` all passed (84/84 E2E + benchmark on every engine).
+- `Release verification` (`release-verification.yml`, run `51262839356`, `50m11s`): 5 fresh lockfile installs, `npm run verify:release` (all automated gates, reproducible `test:package`, build/scale benchmarks, 84/84 E2E and full 30-trial benchmark matrices across Chromium, Firefox and WebKit) and `npm run benchmark:constrained` all passed.
 
 ## Engineering review and P0 evidence
 
