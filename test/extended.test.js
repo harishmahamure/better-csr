@@ -132,3 +132,26 @@ test('unavailable adapters are reported and nested fetch stays native', async ()
   )
   assert.ok(!output.find((file) => file.fileName === 'index.html').source.includes('__better_csr_'))
 })
+
+test('a removed output entry cannot leave a speculative bootstrap behind', async () => {
+  const transform = (strict) =>
+    build({
+      root: 'example',
+      configFile: false,
+      logLevel: 'silent',
+      build: { write: false },
+      plugins: [
+        {
+          name: 'remove-entry',
+          transformIndexHtml(html) {
+            return html.replace(/<script[^>]*src="[^"]+"[^>]*><\/script>/, '')
+          },
+        },
+        betterCSR({ mode: 'explicit', strict, approve }),
+      ],
+    })
+  const { output } = await transform(false)
+  const html = output.find((item) => item.fileName === 'index.html').source
+  assert.ok(!html.includes('__better_csr_'))
+  await assert.rejects(transform(true), /missing from output document/)
+})

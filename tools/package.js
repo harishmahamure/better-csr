@@ -76,6 +76,22 @@ try {
   const installed = JSON.parse(run(app, ['ls', '--all', '--json', '--offline']))
   assert.deepEqual(Object.keys(installed.dependencies), [pkg.name])
   assert.equal(installed.dependencies[pkg.name].dependencies, undefined)
+  // Exercise public ESM exports in a separate process with no fixture peers or DOM.
+  const smoke = [
+    "import assert from 'node:assert/strict'",
+    "import plugin from '" + pkg.name + "'",
+    "import vite from '" + pkg.name + "/vite'",
+    "import { createRequestGraph } from '" + pkg.name + "/requests'",
+    'assert.equal(plugin, vite)',
+    'let calls=0',
+    'const graph=createRequestGraph({task:{run(){return ++calls}}})',
+    "assert.deepEqual(await Promise.all([graph.read('task'),graph.read('task')]),[1,1])",
+    'graph.dispose()',
+  ].join('\n')
+  execFileSync(process.execPath, ['--input-type=module', '-e', smoke], {
+    cwd: app,
+    stdio: 'inherit',
+  })
   const starter = join(app, 'node_modules', pkg.name, 'starter.js')
   const bin = join(app, 'node_modules/.bin/better-csr-example')
   if (process.platform === 'win32') execFileSync(process.execPath, [starter, 'shop'], { cwd: app })

@@ -15,6 +15,7 @@ jobs:
           node-version: 26
       - run: npm ci
       - run: npm ci --prefix react-example
+      - run: npm ci --prefix react18-example
       - run: npm run check
       - run: npm run release:check
       - run: npm run benchmark:build
@@ -43,6 +44,7 @@ jobs:
           node-version: 26
       - run: npm ci
       - run: npm ci --prefix react-example
+      - run: npm ci --prefix react18-example
       - run: npm ci --prefix rendering
       - run: npm ci --prefix clients
       - run: npx playwright install --with-deps "$ENGINE"

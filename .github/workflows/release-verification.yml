@@ -1,0 +1,29 @@
+name: Release verification
+on:
+  workflow_dispatch: {}
+permissions:
+  contents: read
+jobs:
+  verification:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - run: |
+          for project in . react-example react18-example clients rendering; do
+            (cd "$project" && npm ci)
+          done
+      - run: npx --no-install playwright install --with-deps chromium firefox webkit
+      - run: npm run verify:release
+      - run: npm run benchmark:constrained
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: release-evidence
+          path: |
+            artifacts/
+            playwright-report/
+            test-results/

@@ -31,3 +31,27 @@ import axios from 'axios'
 axios.get('/api/list.json', { critical: true })
 // @ts-expect-error Axios markers must also be boolean.
 axios.get('/api/list.json', { critical: 'true' })
+
+betterCSR({
+  pages: [
+    {
+      html: 'products/index.html',
+      entry: 'products/index.ts',
+      route: '/products/',
+      publicRead: true,
+      maxConcurrent: 2,
+    },
+  ],
+  onManifest(manifest) {
+    console.log(manifest.routes.map((row) => row.requests))
+  },
+})
+
+import { createRequestGraph } from '@harishmahamure/better-csr/requests'
+const graph = createRequestGraph({
+  product: { run: async ({ signal }) => (signal.aborted ? 0 : 1) },
+})
+const quantity: Promise<number> = graph.read('product')
+void quantity
+// @ts-expect-error Only known task names can be read.
+graph.read('notARequest')

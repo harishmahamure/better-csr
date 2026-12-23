@@ -1,15 +1,20 @@
 import type { Plugin } from 'vite'
 export type { CriticalRequestInit } from './fetch.js'
 
-export type BetterCSREntry = 'main.js' | 'main.ts' | 'main.tsx'
+export type BetterCSREntry = `${string}.${'js' | 'jsx' | 'ts' | 'tsx'}`
 export type BetterCSRMode = 'off' | 'analyze' | 'explicit'
 export interface BetterCSRApproval {
   entry: BetterCSREntry
-  /** Exact page pathname, without a query or fragment. */
+  /** Exact pathname or final numeric /:id with matching approved endpoint templates. */
   route: `/${string}`
   /** Legacy binding approval. Omit to require critical: true. */
   binding?: string
+  endpoints?: readonly `/api/${string}`[]
   publicRead: true
+}
+export interface BetterCSRPage extends BetterCSRApproval {
+  html: `${string}.html`
+  maxConcurrent?: number
 }
 export interface BetterCSRAdapters {
   axios?: boolean
@@ -31,6 +36,7 @@ export type BetterCSRDecision =
   | 'emitted'
   | 'policy-denied'
   | 'budget'
+  | 'request-limit'
   | 'missing-integration'
   | 'unknown-binding-or-import'
   | 'unknown-service'
@@ -40,6 +46,8 @@ export type BetterCSRDecision =
   | 'render-failed'
 
 export interface BetterCSRReport {
+  html?: string
+  route?: string
   entry?: BetterCSREntry
   line?: number
   startupCandidate?: boolean
@@ -56,15 +64,25 @@ export interface BetterCSRReport {
   gzipDelta?: number
 }
 
+export interface BetterCSRManifest {
+  version: 1
+  routes: { route: string; html: string; entry: BetterCSREntry; requests: string[] }[]
+}
 export interface BetterCSROptions {
   /** Defaults to analyze. Use explicit to enable approved requests. */
   mode?: BetterCSRMode
+  enabled?: boolean
+  /** Early starts per page, 1–8. Excess calls stay native. */
+  requests?: { maxConcurrent?: number }
   approve?: BetterCSRApproval
+  /** Mutually exclusive with approve. One rule per HTML input. */
+  pages?: readonly BetterCSRPage[]
   adapters?: BetterCSRAdapters
   /** Axios client budget in gzip bytes. Defaults to 12288. */
   moduleBudget?: number
   strict?: boolean
   rendering?: BetterCSRRendering
+  onManifest?: (manifest: BetterCSRManifest) => void
   onReport?: (report: BetterCSRReport) => void
 }
 

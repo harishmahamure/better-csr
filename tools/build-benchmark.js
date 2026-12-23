@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { modes, order, seeded, summarize } from './stats.js'
 import betterCSR from '../vite.js'
 
+const variants = ['traditional', ...modes]
 const random = seeded(20261221)
 const report = {
   metric: 'Vite production build, in memory, ms',
@@ -21,7 +22,7 @@ for (const root of ['example', 'services']) {
       configFile: false,
       build: { write: false },
       plugins:
-        mode === 'off'
+        mode === 'traditional'
           ? []
           : [
               betterCSR({
@@ -35,14 +36,14 @@ for (const root of ['example', 'services']) {
     await build(options)
     return performance.now() - start
   }
-  for (const mode of modes) await measure(mode)
+  for (const mode of variants) await measure(mode)
   const pairs = []
   for (let i = 0; i < 30; i++) {
     const row = {}
-    for (const mode of order(random)) row[mode] = await measure(mode)
+    for (const mode of order(random, variants)) row[mode] = await measure(mode)
     pairs.push(row)
   }
-  report.fixtures[root] = { ...summarize(pairs), pairs }
+  report.fixtures[root] = { ...summarize(pairs, variants), pairs }
   console.log(root, report.fixtures[root].byMode)
 }
 mkdirSync('artifacts', { recursive: true })

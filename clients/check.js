@@ -5,7 +5,7 @@ import { JSDOM } from 'jsdom'
 import { setTimeout as wait } from 'node:timers/promises'
 import betterCSR from '../vite.js'
 
-async function fixture(name, mode, moduleBudget) {
+async function fixture(name, mode, moduleBudget, variation) {
   const root = 'clients/' + name
   const rows = []
   const { output } = await build({
@@ -14,6 +14,12 @@ async function fixture(name, mode, moduleBudget) {
     logLevel: 'silent',
     build: { write: false, modulePreload: false },
     plugins: [
+      variation && {
+        name: 'variation',
+        transform(code, id) {
+          if (id.endsWith('/main.js')) return variation(code)
+        },
+      },
       betterCSR({
         mode,
         moduleBudget,
@@ -126,10 +132,10 @@ async function run({ output, html }, timing, status, render = false) {
   }
 }
 
-for (const name of ['direct', 'configured', 'query', 'hook', 'effect']) {
+for (const name of ['direct', 'configured', 'query', 'hook', 'effect', 'prefetch', 'text']) {
   const baseline = await fixture(name, 'off')
   const accelerated = await fixture(name, 'explicit', 32768)
-  if (['direct', 'configured'].includes(name)) {
+  if (['direct', 'configured', 'text'].includes(name)) {
     const capped = await fixture(name, 'explicit')
     assert.equal(capped.rows.at(-1).decision, 'budget')
     assert.equal(await run(capped, 'native', 200), 'Summer')
@@ -140,13 +146,51 @@ for (const name of ['direct', 'configured', 'query', 'hook', 'effect']) {
     else
       assert.equal(
         expected,
-        status === 500 && ['direct', 'configured'].includes(name) ? 'ERR_BAD_RESPONSE' : 'Summer',
+        status === 500 && ['direct', 'configured', 'text'].includes(name)
+          ? 'ERR_BAD_RESPONSE'
+          : 'Summer',
       )
     for (const timing of ['settled', 'pending']) {
       assert.equal(await run(accelerated, timing, status), expected)
     }
   }
   console.log(name, 'pending, settled, HTTP 200 and 500 matched baseline')
+}
+for (const [name, change] of [
+  ['query', (code) => code.replace('fetchQuery', 'ensureQueryData')],
+  [
+    'hook',
+    (code) =>
+      code.replace(
+        'queryKey:',
+        'enabled:true,staleTime:1000,gcTime:1000,retry:false,refetchOnWindowFocus:false,queryKey:',
+      ),
+  ],
+  [
+    'configured',
+    (code) =>
+      code.replace(
+        'critical: true',
+        "critical:true,responseType:'json',headers:{Accept:'application/json'}",
+      ),
+  ],
+  ...['arraybuffer', 'blob'].map((type) => [
+    'direct',
+    (code) =>
+      code
+        .replace('critical: true', "critical:true,responseType:'" + type + "'")
+        .replace(
+          'response.data.title',
+          type === 'blob' ? 'response.data.size.toString()' : 'response.data.byteLength.toString()',
+        ),
+  ]),
+]) {
+  const baseline = await fixture(name, 'off', 32768, change)
+  const early = await fixture(name, 'explicit', 32768, change)
+  assert.equal(early.rows[0].decision, 'selected')
+  const expected = await run(baseline, 'native', 200)
+  assert.equal(await run(early, 'settled', 200), expected)
+  assert.equal(await run(early, 'pending', 200), expected)
 }
 process.env.AQ_MODE = 'explicit'
 for (const mode of ['static', 'shell', 'loader', 'skeleton']) {
@@ -168,6 +212,23 @@ for (const mode of ['static', 'shell', 'loader', 'skeleton']) {
 // Negative fixtures use the same resolved packages as the positive builds.
 for (const [name, before, after] of [
   ['hook', 'queryKey:', 'enabled: false, queryKey:'],
+  ['query', 'queryKey:', 'staleTime:getTime(),queryKey:'],
+  ['query', 'queryKey:', 'gcTime:-1,queryKey:'],
+  ['query', 'queryKey:', 'retry:true,queryKey:'],
+  ['query', "['catalog']", "['catalog',user.id]"],
+  ['query', 'const catalog =', 'const other = new QueryClient(); const catalog ='],
+  ['query', 'const catalog =', 'client.invalidateQueries();const catalog ='],
+  ['query', 'queryKey:', 'initialData:{},queryKey:'],
+  ['query', 'queryKey:', 'staleTime:1,staleTime:2,queryKey:'],
+  ['direct', 'const catalog =', 'axios.interceptors.request.use(config=>config);const catalog ='],
+  ['direct', "adapter: 'fetch'", 'adapter:customAdapter'],
+  ['direct', 'critical: true', 'critical:true,transformResponse:[data=>data]'],
+  ['direct', 'critical: true', 'critical:true,validateStatus:()=>true'],
+  ['direct', 'critical: true', 'critical:true,params:{private:true}'],
+  ['direct', 'critical: true', "critical:true,headers:{Authorization:'secret'}"],
+  ['direct', 'critical: true', "critical:true,responseType:'stream'"],
+  ['direct', 'critical: true', 'critical:true,timeout:500'],
+  ['direct', 'critical: true', 'critical:true,signal:control.signal'],
   ['query', 'queryKey:', 'retry: 2, queryKey:'],
   ['effect', 'const catalog =', 'if (document.hidden) return; const catalog ='],
   ['direct', 'const catalog =', 'axios.defaults.timeout = 100; const catalog ='],
@@ -204,4 +265,4 @@ for (const [name, before, after] of [
   assert.ok(changed)
   assert.ok(!output.find((f) => f.fileName === 'index.html').source.includes('__better_csr_'), name)
 }
-console.log('Six unsupported client variants stayed native')
+console.log('Unsupported client variants stayed native')

@@ -76,12 +76,20 @@ for (const root of [
   'clients/direct',
   'clients/configured',
   'clients/query',
+  'clients/prefetch',
+  'clients/text',
   'clients/hook',
   'clients/effect',
+  'clients/strict',
+  'react18-example',
 ]) {
   for (const timing of ['settled', 'pending']) {
     test(root + ' ' + timing, async ({ page }) => {
       const { entry, api, errors, calls } = await serve(page, await application(root))
+      const accepts = []
+      page.on('request', (request) => {
+        if (request.url().endsWith('/api/catalog.json')) accepts.push(request.headers().accept)
+      })
       await page.goto(origin, { waitUntil: 'commit' })
       try {
         await marked(page, 'dispatch')
@@ -97,6 +105,7 @@ for (const root of [
       }
       await expect(page.locator('main')).toHaveText('Summer catalog')
       expect(calls).toEqual(['GET'])
+      if (root === 'clients/text') expect(accepts).toEqual(['text/plain'])
       expect(errors).toEqual([])
     })
   }

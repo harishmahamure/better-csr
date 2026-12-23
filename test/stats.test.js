@@ -4,7 +4,7 @@ import { summarize, order, seeded, modes } from '../tools/stats.js'
 
 test('paired benchmark includes both controls and preserves unfavorable results', () => {
   const report = summarize([1, 2, 3, 4].map((n) => ({ off: 2 * n, analyze: n, explicit: 3 * n })))
-  assert.deepEqual(report.byMode.explicit, { p50: 6, p75: 9, p95: 12 })
+  assert.deepEqual(report.byMode.explicit, { p50: 6, p75: 9, variance: 11.25 })
   assert.equal(report.comparisons.off.reductionPercent, -50)
   assert.deepEqual(report.comparisons.analyze.paired95PercentInterval, [-200, -200])
   assert.throws(() => summarize([{ off: 1, explicit: 2 }]))

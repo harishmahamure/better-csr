@@ -12,7 +12,7 @@ export default defineConfig({
   reporter: [
     ['list'],
     ['html', { open: 'never' }],
-    ['junit', { outputFile: 'artifacts/browser.xml' }],
+    ['junit', { outputFile: 'artifacts/browser-' + (process.env.ENGINE ?? 'all') + '.xml' }],
   ],
   use: {
     trace: 'retain-on-failure',

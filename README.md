@@ -1,10 +1,22 @@
 # Better CSR API guide
 
-`@harishmahamure/better-csr/vite` starts one marked public GET while the
+`@harishmahamure/better-csr/vite` can start approved public GET requests while the
 browser parses HTML. Your app receives the same promise when it calls
 `fetch`. You still own response parsing, rendering and error handling.
 
 [Documentation and benchmark video](https://harishmahamure.github.io/better-csr/)
+
+## Production contract under verification
+
+This checkout is undergoing v1 hardening. See the [readiness report](READINESS.md) before rollout. The published 1.0.0 package predates these checks.
+
+The target is Node 26 and Vite 8.4.0 production builds using JS, TS, JSX or TSX, static HTML routes, and native Fetch. Start in the default analysis mode. Approve only bounded, public responses that are identical for all users, tenants, permissions and languages. Fetch can send browser metadata even with credentials omitted. Never approve consent-dependent work, secrets, personalized data, authentication initialization or endpoints with side effects. Approved paths appear in HTML. Audit CDN cache keys, redirects and the final HTML after any deployment rewrite.
+
+Keep requests with caller signals, conditional execution, event handlers, Suspense, transitions, hydration, lazy components, providers or uncertain mounting in application code. Only the documented React entry shapes with matching React DOM qualify. Development uses native execution. A public response may arrive before the application loads. Large bodies may buffer in memory. Exclude streams, SSE and unbounded responses. A claim transfers the original promise once, including rejection. The application owns body consumption, cancellation and any retries.
+
+Before parsing, opt out using the documented global flag where necessary. To revoke pending work, set `globalThis.__BETTER_CSR_DISABLED__ = true` and dispatch `new Event('better-csr:disable')` on window. Browser language changes also invalidate pending claims. Neither mechanism retracts bytes already sent or cancels a claimed response. Application permission changes need an explicit signal. For rollback, set `mode: 'off'`, rebuild, deploy HTML and hashed assets together and invalidate stale HTML. Retain older assets while cached documents refer to them. A changed inline launcher now fails strict verification or falls back to native execution. Run HTML rewrites before Better CSR and refresh CSP hashes after rebuilding.
+
+**Experimental** features include numeric route parameters, request graphs, shared parsed results, Axios, TanStack Query, skeletons, critical CSS and prerendering. Their examples below describe opt-in behavior. Other frameworks and predictive navigation are deferred.
 
 ## Quick start with React
 
@@ -14,8 +26,7 @@ browser parses HTML. Your app receives the same promise when it calls
 npm install -D @harishmahamure/better-csr
 ```
 
-Use an ESM Vite client build served from `/`. The effect adapter requires
-React and React DOM **19.3.0**. This example uses Vite 8.4.0 and JavaScript.
+This example uses an ESM Vite 8.4.0 client build served from `/`. The effect adapter supports the tested patterns with matching React and React DOM **18.3.1** or **19.3.0**.
 For TypeScript, see the Fetch, Axios and React Query examples below.
 
 ### 2. Configure vite.config.js
@@ -36,7 +47,7 @@ export default {
 
 ### 3. Set up index.html
 
-Keep the single module tag exactly as shown. React mounts in `main`.
+Use one module script with quoted type and src attributes. React mounts in `main` in this example.
 The empty div is the insertion point for the optional loader.
 
 ```html
@@ -123,7 +134,7 @@ the returned plugin to Vite's `plugins` array.
 | Option         | Default     | Usage                                                                                                       |
 | -------------- | ----------- | ----------------------------------------------------------------------------------------------------------- |
 | `mode`         | `'analyze'` | Inspect calls, enable approved requests with `'explicit'`, or disable with `'off'`.                         |
-| `approve`      | unset       | Approve one page and public read for early loading.                                                         |
+| `approve`      | unset       | Approve a page and its public reads for early loading.                                                      |
 | `adapters`     | `{}`        | Enable `react`, `axios` or `query` individually with `true`. Native Fetch needs no adapter.                 |
 | `strict`       | `false`     | Fail an explicit build if the analyzed entry cannot satisfy the approval. Also fail on Axios budget errors. |
 | `moduleBudget` | `12288`     | Maximum gzip bytes for the Axios client chunk and its static imports.                                       |
@@ -132,14 +143,167 @@ the returned plugin to Vite's `plugins` array.
 
 ### What does `explicit` mean?
 
-`explicit` tells Better CSR to start **only the request you approve** during
+`explicit` tells Better CSR to start **only approved requests** during
 HTML parsing. In the example above, these fields identify the request.
 
 | Option       | What to enter                                                                        |
 | ------------ | ------------------------------------------------------------------------------------ |
-| `entry`      | `main.js`, `main.ts` or `main.tsx` at the project root                               |
+| `entry`      | Project-relative JS, JSX, TS or TSX path such as `src/index.ts`                      |
 | `route`      | The page that needs the data, here `/`. A query string or hash skips early fetching. |
 | `publicRead` | Set to `true` only if anonymous visitors can safely request this data.               |
+
+### Multiple public reads
+
+Keep existing configurations for one early request. To enable parallel reads, review each endpoint for anonymous use even when the page never mounts. Only approve bounded, repeatable reads that need no consent, cookies, authorization, tenant context or runtime initialization.
+
+```js
+betterCSR({
+  mode: 'explicit',
+  approve: {
+    entry: 'src/start.ts',
+    route: '/',
+    publicRead: true,
+    endpoints: ['/api/products', '/api/stores'],
+  },
+  requests: { maxConcurrent: 2 },
+})
+```
+
+At the start of the approved entry, use consecutive single-binding declarations.
+
+```ts
+const options = { critical: true, credentials: 'omit', redirect: 'error' } as const
+const products = fetch('/api/products', options)
+const stores = fetch('/api/stores', options)
+```
+
+Use TypeScript for this example. Remove `as const` in JavaScript. The optional exact endpoint list enables extensionless paths, simple string templates and literal options constants for direct Fetch. Omit the list to keep the original inline options and literal JSON path rules. An empty list denies all starts. The flag alone cannot change Fetch credential or redirect defaults.
+
+The limit accepts integers 1–8 and caps early starts on the approved page. Excess calls report `request-limit` and execute normally. No queue delays application work. Each source call gets a separate one-use promise, even at identical URLs. Unknown statements end the prefix. Legacy binding approval, services and adapters still select at most one. Set `enabled: false` to disable the plugin. Strict mode now rejects a missing approved entry.
+
+Run `npx vite build parallel && npx vite preview parallel` from the repository after installing dependencies. Use `--mode baseline` on the build for comparison. A nested absolute Vite base such as `/store/` requires an approved pathname under that base. API paths stay origin-relative. Microbundles and document rendering require the root base.
+
+### HTML compatibility
+
+Use a single module entry. Existing Fetch hints (`<link as="fetch">`) disable early dispatch for the whole document because the compiler cannot prove credential matching or reuse. Font preloads remain in place. If a later HTML hook adds a script or wraps the entry in a template or comment, Better CSR skips the launcher or reports an error in strict mode. Run HTML edits before the final bundle check. Changes made after that check are outside its coverage.
+
+Deploy matching HTML and JavaScript together. If an old launcher and a new bundle disagree about a request key, the application fetches normally. The old request may already have reached the server.
+
+### Multiple HTML pages
+
+For a Vite build with several HTML inputs, replace `approve` with `pages`. Configure the same files in Vite's build inputs. The plugin leaves unlisted pages alone.
+
+```js
+betterCSR({
+  mode: 'explicit',
+  strict: true,
+  pages: [
+    {
+      html: 'index.html',
+      entry: 'home.js',
+      route: '/',
+      publicRead: true,
+      endpoints: ['/api/products.json'],
+    },
+    {
+      html: 'stores/index.html',
+      entry: 'stores/main.js',
+      route: '/stores/',
+      publicRead: true,
+      endpoints: ['/api/stores.json'],
+      maxConcurrent: 2,
+    },
+  ],
+  onManifest(manifest) {
+    console.log(JSON.stringify(manifest))
+  },
+})
+```
+
+Each rule needs a unique HTML file, entry and page pathname or approved numeric pattern. A page limit overrides the global early-start limit. Include the deployment base in the pathname. A trailing slash matters. A query or fragment disables the early request. This applies to document loads. Client-side route transitions stay under application control.
+
+`onManifest` receives a version 1 build summary with routes sorted by pathname. Each row has `route`, `html`, `entry` and the approved `requests` in source order. It runs for explicit builds only and writes no files. Strict builds reject a missing configured input or missing output bootstrap. Review paths before publishing reports. The optional rendering helper still targets the root index document only.
+
+From the checkout, run `npx vite build multi-page && npx vite preview multi-page`. Visit the home page, Stores and Other. The third page is the native control.
+
+### Numeric product routes (experimental)
+
+For a direct document visit such as `/products/42`, explicitly approve both templates in the Vite plugin.
+
+```js
+betterCSR({
+  mode: 'explicit',
+  approve: {
+    entry: 'main.js',
+    publicRead: true,
+    route: '/products/:id',
+    endpoints: ['/api/products/:id.json'],
+  },
+})
+```
+
+Use the matching segment in the entry.
+
+```js
+const id = location.pathname.split('/')[2]
+const product = fetch(`/api/products/${id}.json`, {
+  critical: true,
+  credentials: 'omit',
+  redirect: 'error',
+})
+```
+
+Only direct Fetch calls with the verified segment expression or its leading `const` binding qualify. The final `:id` must consist of 1–16 ASCII digits. Leading zeros are preserved. Extra segments, encoded characters, query strings and fragments prevent early dispatch. The browser checks the original pathname again at adoption. The original application still runs on unsupported paths and must handle them itself. Only use a template when every matching ID is safe for anonymous, consent-free reads. Never approve a private account or tenant identifier.
+
+For a nested base, include all segments in the approved route and adjust the split index accordingly. Static hosting must serve the page for deep links. This feature does not intercept client-side navigation.
+
+### Sharing, cancellation and dependencies (experimental)
+
+The optional `@harishmahamure/better-csr/requests` export runs in your application. Declare a graph per navigation, with a separate instance for every authentication, tenant or locale context. Concurrent reads of the same task share its parsed result. Plain Fetch calls remain independent. The graph imports no framework and adds no code to the HTML launcher.
+
+```js
+import { createRequestGraph } from '@harishmahamure/better-csr/requests'
+
+const navigation = new AbortController()
+const panel = new AbortController()
+const graph = createRequestGraph(
+  {
+    product: {
+      async run({ signal }) {
+        const response = await fetch('/api/products/42.json', { signal })
+        if (!response.ok) throw new Error('Product unavailable')
+        return response.json()
+      },
+    },
+    category: {
+      dependsOn: ['product'],
+      async run({ signal, dependencies }) {
+        const id = dependencies.product.categoryId
+        if (!Number.isSafeInteger(id) || id < 1) throw new Error('Invalid category')
+        const response = await fetch(`/api/categories/${id}.json`, { signal })
+        if (!response.ok) throw new Error('Category unavailable')
+        return response.json()
+      },
+    },
+  },
+  { signal: navigation.signal, maxConcurrent: 4, timeoutMs: 10000 },
+)
+const summary = graph.read('category')
+const details = graph.read('category', panel.signal)
+panel.abort()
+const results = await Promise.allSettled([summary, details])
+graph.dispose()
+```
+
+- Tasks start on demand. Dependencies finish before the downstream task occupies a slot. Failures reject dependent readers. Independent tasks continue.
+- One consumer can abort without affecting another. The last cancellation aborts the task signal. Pass this signal to Fetch or your HTTP client. A navigation abort or `graph.dispose()` cancels the whole graph.
+- Read results are shared by reference. Treat them as immutable. Return parsed data and keep response parsing and HTTP error policy in your code. Raw Fetch responses and streams are unsupported. No automatic cloning, retries or cache of settled results.
+- Limits are 32 tasks, depth 8, 1–8 concurrent task functions and 1–60000 ms per task. Deadlines include dependencies and queue time. Work ignoring its signal continues occupying a slot until it settles. Timers may run late in suspended tabs.
+- Duplicate, cyclic and missing dependencies fail validation. Do not call back into the same graph from a task. Declare dependencies explicitly. TypeScript infers each read result and exposes dependency values as unknown for validation.
+
+Try `npx vite build react-sharing && npx vite preview react-sharing` with network throttling. Two React roots read one pending catalog task. Hide either reader to cancel its subscription. Hiding both aborts a pending fetch. Showing a reader after settlement starts a fresh read. This example runs the graph entirely in the application without HTML injection.
+
+Run `npx vite build dynamic && npx vite preview dynamic` in the repository and visit `/products/1`. The example hands an approved early product response to a graph, then loads one category for two consumers. Use network throttling to try **Cancel details** before the category resolves. Build with `--mode baseline` to compare native startup.
 
 ### Which calls start early?
 
@@ -215,12 +379,13 @@ const options = {
 export default defineConfig({ plugins: [betterCSR(options)] })
 ```
 
-### React Query with useQuery
+### React Query with useQuery (experimental)
 
 Install `@tanstack/react-query@5.90.12` and use React and React DOM
 19.3.0. Better CSR supplies the early response to `queryFn`. React Query
-still manages the cache, retries and later refetches. Use a single literal
-query key and the inline decoder shown below.
+still manages the cache, retries and later refetches. Use the inline decoder shown below. A literal query key can contain 1–8 primitive parts, starting with a string and followed by strings, safe integers or booleans.
+
+For a fresh QueryClient the adapter also recognizes `prefetchQuery` and `ensureQueryData`, with a later `getQueryData` lookup. Optional supported settings include literal nonnegative integer `staleTime` and `gcTime`, `retry: false`, `enabled: true` and boolean refetch-on-mount, window-focus and reconnect flags. Options stay in the library. Disabled, dynamic and custom-retry queries remain native. See the repository fixture `clients/prefetch`.
 
 ```tsx
 // react-query/main.tsx
@@ -321,7 +486,7 @@ products
   })
 ```
 
-### TanStack Query with fetchQuery
+### TanStack Query with fetchQuery (experimental)
 
 ```ts
 // query/main.ts
@@ -347,7 +512,7 @@ products
   })
 ```
 
-### Axios GET
+### Axios GET (experimental)
 
 Install `axios@1.18.1`. Keep the anonymous Fetch adapter settings exactly
 as shown. The Axios type import is separate so Fetch users need no Axios dependency.
@@ -378,7 +543,9 @@ products
 Axios loads a small client module before it can issue the early GET.
 If your application reaches the call first, the original Axios request runs once.
 
-### Shared Axios client
+Direct and reviewed configured GET calls may specify a literal `responseType` of `json`, `text`, `blob` or `arraybuffer`. An optional literal `headers` object may contain only `Accept` with value `application/json` or `text/plain`. Axios retains response and error transformations. Requests with custom timeouts, signals, interceptors, serializers, authorization or streaming options stay native. See `clients/text` for a working example. Use `AQ_MODE=explicit npx vite build clients/text` or substitute `clients/prefetch`, then preview the same Vite root.
+
+### Shared Axios client (experimental)
 
 Use the same Axios adapter and budget as above. Enable
 `allowImportingTsExtensions` and `noEmit` for the explicit `.ts` import.
@@ -454,7 +621,7 @@ The package exports `BetterCSROptions`, `BetterCSRApproval`, `BetterCSREntry`,
 `BetterCSRAdapters`, `BetterCSRMode`, `BetterCSRRendering`, `BetterCSRReport`
 and `BetterCSRDecision` from the package root and the `/vite` entry.
 
-## rendering options
+## rendering options (experimental)
 
 Set `rendering` inside `betterCSR({ ... })` in explicit mode.
 
@@ -475,7 +642,7 @@ setup from the React effect example. Provide public plain text up to 512
 characters per field, for example
 `rendering: { mode: 'static', public: true, title: 'Shop', summary: 'Our catalog' }`.
 
-## Customize the loading screen
+## Customize the loading screen (experimental)
 
 ### Style the built-in loader
 
@@ -587,14 +754,14 @@ in step 2. The report exposes the literal flag as `row.critical`. The normal Vit
 No. The plugin reads source code during a build. It never visits pages,
 records browser traffic or scans a backend for endpoints.
 
-| Where the request lives                                     | What Better CSR can recognize                                                                                                                                                |
-| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Vanilla `main.js`                                           | A direct `const catalog = fetch(...)` as the first statement, without imports or an ambiguous fetch binding. Later calls stay in the app.                                    |
-| React `main.js`                                             | With `adapters.react`, the first fetch in a supported component's mount effect.                                                                                              |
-| Local service                                               | A single named import from a sibling JS file, called immediately with no arguments. The exported function must simply return the supported fetch or its JSON decoding chain. |
-| Axios or TanStack Query                                     | Specific patterns require the corresponding opt-in adapter. Enabling React alone does not enable these clients.                                                              |
-| Other pages, lazy routes, child components and custom hooks | No recursive route or component scan. A request inside an imported `ProductsPage.jsx` is outside the current analysis.                                                       |
-| Multiple APIs on one page                                   | At most one approved request starts early. The plugin does not rank APIs by latency or select the next call if the first is unsupported.                                     |
+| Where the request lives                                     | What Better CSR can recognize                                                                                                                             |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Vanilla `main.js`                                           | A direct `const catalog = fetch(...)` as the first statement, without imports or an ambiguous fetch binding. Additional starts require an explicit limit. |
+| React `main.js`                                             | With `adapters.react`, the first fetch in a supported component's mount effect.                                                                           |
+| Local service                                               | One local named or default import, called immediately with no arguments. See the service rules below.                                                     |
+| Axios or TanStack Query                                     | Specific patterns require the corresponding opt-in adapter. Enabling React alone does not enable these clients.                                           |
+| Other pages, lazy routes, child components and custom hooks | No recursive route or component scan. A request inside an imported `ProductsPage.jsx` is outside the current analysis.                                    |
+| Multiple APIs on one page                                   | One by default. Opt into consecutive direct Fetch calls with `requests.maxConcurrent`.                                                                    |
 
 Setting `route: '/products'` limits early fetching to a direct load of
 `/products`. It does not tell Vite to discover a products page. Navigating
@@ -607,16 +774,26 @@ describe recognized call sites, so an empty report does not mean your app
 has no API calls. `startupCandidate` describes the source pattern and page
 eligibility. Only `decision: 'selected'` means the build chose the request.
 
-| Decision                                         | What to check                                                                                                                                                                       |
-| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `analyze-only`                                   | Review the candidate and switch to explicit mode if appropriate.                                                                                                                    |
-| `policy-denied`                                  | Check the critical marker, entry, route and public-read flag.                                                                                                                       |
-| `http-contract`                                  | Use a literal path like `/api/products.json` with `critical: true`, `credentials: 'omit'` and `redirect: 'error'`. Dynamic URLs, nested paths and query parameters are unsupported. |
-| `not-first-demand`                               | A later or event-driven fetch stays in the application.                                                                                                                             |
-| `unknown-binding-or-import` or `unknown-service` | The plugin could not verify the imports, fetch binding or service implementation.                                                                                                   |
-| `missing-integration`                            | Check the client adapter, package version and call pattern.                                                                                                                         |
-| `unsupported-document`                           | Use a root-hosted client build and a single module tag matching the approved entry exactly in `index.html`, without comments or a base tag.                                         |
-| `budget`                                         | The generated launcher exceeded its size limit.                                                                                                                                     |
+| Decision                                         | What to check                                                                                                                                                                                                      |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `analyze-only`                                   | Review the candidate and switch to explicit mode if appropriate.                                                                                                                                                   |
+| `policy-denied`                                  | Check the critical marker, entry, route and public-read flag.                                                                                                                                                      |
+| `http-contract`                                  | Use a literal path like `/api/products.json` with `critical: true`, `credentials: 'omit'` and `redirect: 'error'`. Only explicitly approved numeric templates support dynamic paths. Query parameters stay native. |
+| `not-first-demand`                               | A later or event-driven fetch stays in the application.                                                                                                                                                            |
+| `unknown-binding-or-import` or `unknown-service` | The plugin could not verify the imports, fetch binding or service implementation.                                                                                                                                  |
+| `missing-integration`                            | Check the client adapter, package version and call pattern.                                                                                                                                                        |
+| `unsupported-document`                           | Use a single module script with quoted type and src in the approved document. Avoid extra attributes, comments and base tags.                                                                                      |
+| `budget`                                         | The generated launcher exceeded its size limit.                                                                                                                                                                    |
+
+### Local service boundaries
+
+Use one local import and call it immediately. Named and default exports, arrow functions and explicit single re-exports are recognized through up to four local files, including nested directories and Vite aliases such as `@/services`. Both the source and transformed modules must have the same supported contract. Only synchronous zero-argument functions returning the eligible read or its direct JSON chain qualify. Side effects, additional exports, cycles, dependencies outside the project and unresolved contracts stay native.
+
+### React Strict Mode
+
+Production effect fixtures cover React and React DOM 18.3.1 and 19.3.0. One unconditional `StrictMode` wrapper with one component child is supported. The root may use `document.getElementById('catalog')` with a unique literal container such as `<main id="catalog"></main>`. The ID must be the container’s only attribute. The plugin never invokes the component. It offers the request to the first effect execution. Subsequent mounts own their own requests. Vite development keeps the normal React effect replay behavior.
+
+For React 18 run `npm ci --prefix react18-example` then `npx vite build react18-example && npx vite preview react18-example`. For React 19 install with `npm ci --prefix clients` and use `clients/strict` as the Vite root. Both use local fixture data.
 
 The React effect adapter expects the two imports shown in the working
 example, one component function and a `createRoot(document.querySelector('main'))`
@@ -637,8 +814,20 @@ in the app even if that means skipping the optimization.
    is skipped for a query string, hash, hidden or prerendered page, offline
    browser, data saver or controlling service worker. Unclaimed work expires
    after ten seconds. A late mount can therefore issue another request.
+5. Going offline or hiding the page after dispatch preserves the original
+   result or error. Page hide (pagehide), freeze, history traversal, hash
+   changes and `better-csr:disable` revoke unclaimed work. A later caller
+   can fetch again. Claimed requests remain under application control.
+   Where available, Navigation API events also trigger route checks.
+   Browsers without those events can miss a pushState round trip between
+   checks. Dispatch `better-csr:disable` on window before leaving the route
+   to explicitly discard outstanding handoffs.
 
 To measure the benefit, compare the same page with `mode: 'off'` and
 `mode: 'explicit'` under the same network and cache settings. Check when the
 API starts and when users can see the data. An earlier loading screen alone
 does not establish that the data arrived sooner.
+
+### Content Security Policy
+
+The standalone Fetch launcher can run under a script hash policy. Generate the SHA-256 hash from the exact inline script text in the final deployed HTML, excluding the script tags. Recalculate it whenever the output changes. Preserve the rules needed by your application modules and API connections. If policy blocks the launcher, the original application calls still run. The repository test in `e2e/parallel.spec.js` checks both paths. Optional rendering scripts and styles need their own policy review.

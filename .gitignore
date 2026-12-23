@@ -12,3 +12,6 @@ test-results/
 *.log
 .DS_Store
 RELEASE.md
+/docs
+/openspec
+/.agents/

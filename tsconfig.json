@@ -13,5 +13,5 @@
     },
     "allowImportingTsExtensions": true
   },
-  "include": ["test/types.ts", "react-example/typescript"]
+  "include": ["test/types.ts", "parallel/src", "react-example/typescript"]
 }
