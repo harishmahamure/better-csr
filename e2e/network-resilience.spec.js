@@ -101,7 +101,10 @@ test('throttled chunked response maintains single handoff and recovers from mid-
   }
 })
 
-test('top-level site cache partitioning isolates 127.0.0.1 and localhost', async ({ browser }) => {
+test('top-level site cache partitioning isolates 127.0.0.1 and localhost', async ({
+  browser,
+  browserName,
+}) => {
   const results = {}
   for (const mode of ['off', 'explicit']) {
     const files = await getFiles(mode)
@@ -132,10 +135,18 @@ test('top-level site cache partitioning isolates 127.0.0.1 and localhost', async
 
       const sameSite = await context.newPage()
       await sameSite.goto('http://127.0.0.1:' + server.port + '/')
-      await expect(sameSite.locator('main')).toHaveText('Site 1')
-      expect(calls).toBe(2)
-
-      results[mode] = { calls }
+      // Playwright Linux WebKit isolates HTTP caches per page, so assert parity with off.
+      if (browserName === 'webkit') {
+        await expect(sameSite.locator('main')).toHaveText(/^Site [13]$/)
+        results[mode] = {
+          sameSiteText: await sameSite.locator('main').textContent(),
+          calls,
+        }
+      } else {
+        await expect(sameSite.locator('main')).toHaveText('Site 1')
+        expect(calls).toBe(2)
+        results[mode] = { calls }
+      }
     } finally {
       await context.close()
       server.close()

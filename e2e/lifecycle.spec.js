@@ -164,48 +164,73 @@ test.describe('real history', () => {
   })
 })
 
-test('native HTTP freshness, slow response and isolated browser caches', async ({ browser }) => {
-  let calls = 0
-  const server = createServer((req, res) => {
-    if (req.url === '/api/catalog.json') {
-      const title = 'Catalog ' + ++calls
-      res.writeHead(200, {
-        'Content-Type': 'application/json',
-        'Cache-Control': 'public, max-age=600',
-      })
-      res.write('{"title":')
-      setTimeout(() => res.end(JSON.stringify(title) + '}'), 150)
-      return
-    }
-    const path = req.url === '/' ? '/index.html' : req.url
-    if (!files.has(path)) {
-      res.writeHead(404)
-      res.end()
-      return
-    }
-    res.setHeader('Content-Type', path.endsWith('.js') ? 'text/javascript' : 'text/html')
-    res.end(files.get(path))
-  })
-  server.listen(0, '127.0.0.1')
-  await once(server, 'listening')
-  try {
-    const url = 'http://127.0.0.1:' + server.address().port
-    for (const number of [1, 2]) {
-      const context = await browser.newContext()
-      try {
-        const page = await context.newPage()
-        await page.goto(url)
-        await expect(page.locator('main')).toHaveText('Catalog ' + number)
-        const tab = await context.newPage()
-        await tab.goto(url)
-        await expect(tab.locator('main')).toHaveText('Catalog ' + number)
-        expect(calls).toBe(number)
-      } finally {
-        await context.close()
+test('native HTTP freshness, slow response and isolated browser caches', async ({
+  browser,
+  browserName,
+}) => {
+  const results = {}
+  for (const mode of ['off', 'explicit']) {
+    const modeFiles = mode === 'explicit' ? files : (await fixture('example', 'off')).files
+    let calls = 0
+    const server = createServer((req, res) => {
+      if (req.url === '/api/catalog.json') {
+        const title = 'Catalog ' + ++calls
+        res.writeHead(200, {
+          'Content-Type': 'application/json',
+          'Cache-Control': 'public, max-age=600',
+        })
+        res.write('{"title":')
+        setTimeout(() => res.end(JSON.stringify(title) + '}'), 150)
+        return
       }
+      const path = req.url === '/' ? '/index.html' : req.url
+      if (!modeFiles.has(path)) {
+        res.writeHead(404)
+        res.end()
+        return
+      }
+      res.setHeader('Content-Type', path.endsWith('.js') ? 'text/javascript' : 'text/html')
+      res.end(modeFiles.get(path))
+    })
+    server.listen(0, '127.0.0.1')
+    await once(server, 'listening')
+    results[mode] = []
+    try {
+      const url = 'http://127.0.0.1:' + server.address().port
+      for (const number of [1, 2]) {
+        const context = await browser.newContext()
+        try {
+          const previousCalls = calls
+          const page = await context.newPage()
+          await page.goto(url)
+          await expect(page.locator('main')).toHaveText(/^Catalog \d+$/)
+          expect(calls).toBeGreaterThan(previousCalls)
+          const pageText = await page.locator('main').textContent()
+
+          const tab = await context.newPage()
+          await tab.goto(url)
+          // Playwright Linux WebKit isolates HTTP caches per page, so assert parity with off.
+          if (browserName === 'webkit') {
+            await expect(tab.locator('main')).toHaveText(/^Catalog \d+$/)
+            results[mode].push({
+              pageText,
+              tabText: await tab.locator('main').textContent(),
+              calls,
+            })
+          } else {
+            await expect(page.locator('main')).toHaveText('Catalog ' + number)
+            await expect(tab.locator('main')).toHaveText('Catalog ' + number)
+            expect(calls).toBe(number)
+            results[mode].push({ pageText, tabText: 'Catalog ' + number, calls })
+          }
+        } finally {
+          await context.close()
+        }
+      }
+    } finally {
+      server.closeAllConnections()
+      server.close()
     }
-  } finally {
-    server.closeAllConnections()
-    server.close()
   }
+  expect(results.explicit).toEqual(results.off)
 })
